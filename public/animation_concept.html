@@ -1,0 +1,3461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vast — Motion Concept Studio & Interactive Sandbox</title>
+  <!-- Outfit (Sleek sans-serif) & Instrument Serif (Premium Editorial Serif) -->
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;900&family=Instrument+Serif:ital,wght@0,400;0,700;1,400&display=swap');
+
+    :root {
+      /* Theme colors for the control panel (sleek dark mode) */
+      --bg-studio: #090a0f;
+      --bg-panel: rgba(18, 20, 28, 0.7);
+      --border-panel: rgba(255, 255, 255, 0.08);
+      --text-studio-primary: #f8fafc;
+      --text-studio-secondary: #94a3b8;
+      --accent-studio: #ffcc00;
+      --accent-studio-rgb: 255, 204, 0;
+
+      /* Motion parameters (Default: Calm/Cinematic) */
+      --duration-enter: 500ms;
+      --duration-exit: 375ms; /* ~75% of enter duration */
+      --duration-wheel-spin: 2000ms;
+      --easing-curve: cubic-bezier(0.25, 1, 0.5, 1); /* Quart Out default */
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Outfit', sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-studio);
+      color: var(--text-studio-primary);
+      min-height: 100vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: row;
+    }
+
+    /* ===== SIDE-BY-SIDE STUDIO LAYOUT ===== */
+    /* LEFT SIDEBAR — scrollable control panel */
+    .studio-sidebar {
+      width: 340px;
+      min-width: 320px;
+      max-width: 360px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border-panel);
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 1.5rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      height: 100vh;
+      position: sticky;
+      top: 0;
+    }
+
+    /* RIGHT PREVIEW AREA — device canvas */
+    .studio-preview-area {
+      flex: 1;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background: radial-gradient(ellipse at center, #141624 0%, #06070a 100%);
+      overflow: hidden;
+    }
+
+    /* Legacy aliases kept for no-op compatibility */
+    .studio-controls-area { display: contents; }
+    .bento-grid { display: contents; }
+    .bento-col { display: contents; }
+
+    @media (max-width: 1024px) {
+      body { flex-direction: column; }
+      .studio-sidebar {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        height: auto;
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid var(--border-panel);
+      }
+      .studio-preview-area { min-height: 70vh; }
+    }
+
+    /* Typography & Headers */
+    .studio-title h1 {
+      font-size: 1.8rem;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      color: var(--text-studio-primary);
+      margin-bottom: 0.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .studio-title h1 span {
+      background: var(--accent-studio);
+      color: #000;
+      font-size: 0.8rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .studio-title p {
+      font-size: 0.9rem;
+      color: var(--text-studio-secondary);
+    }
+
+    .section-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-studio-secondary);
+      margin: 0.75rem 0 0.75rem 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.05);
+      margin-left: 0.75rem;
+    }
+
+    /* Studio Controls Styling */
+    .control-group {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.03);
+      border-radius: 12px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    /* Aspect Ratio Toggles */
+    .ratio-toggles {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+    }
+
+    .ratio-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text-studio-primary);
+      padding: 0.6rem 0.2rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-weight: 500;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .ratio-btn svg {
+      opacity: 0.6;
+    }
+
+    .ratio-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .ratio-btn.active {
+      background: rgba(var(--accent-studio-rgb), 0.1);
+      border-color: var(--accent-studio);
+      color: var(--accent-studio);
+    }
+
+    .ratio-btn.active svg {
+      opacity: 1;
+      stroke: var(--accent-studio);
+    }
+
+    /* Playback & Controls */
+    .playback-controls {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .btn-primary {
+      flex: 2;
+      background: var(--accent-studio);
+      color: #0f172a;
+      border: none;
+      padding: 0.75rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      transition: transform 0.1s ease, background 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .btn-primary:hover {
+      background: #e6b800;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-secondary {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-studio-primary);
+      padding: 0.75rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+      font-size: 0.85rem;
+      transition: all 0.2s ease;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Sliders and Selects */
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .control-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-row label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-studio-secondary);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .control-row label span {
+      font-family: monospace;
+      color: var(--accent-studio);
+    }
+
+    select, input[type="range"] {
+      width: 100%;
+      background: #131520;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text-studio-primary);
+      padding: 0.6rem;
+      border-radius: 8px;
+      outline: none;
+      font-size: 0.8rem;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      border: none;
+      padding: 0;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: var(--accent-studio);
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.25);
+    }
+
+    /* Switch / Toggle Option */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      padding: 0.25rem 0;
+    }
+
+    .switch-row span {
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 22px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: rgba(255, 255, 255, 0.1);
+      transition: .3s;
+      border-radius: 34px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--text-studio-primary);
+      transition: .3s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--accent-studio);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(22px);
+      background-color: #000;
+    }
+
+    /* Frame Stepper */
+    .stepper {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.25rem;
+    }
+
+    .step-btn {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      color: var(--text-studio-secondary);
+      padding: 0.4rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.7rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .step-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-studio-primary);
+    }
+
+    .step-btn.active {
+      background: var(--accent-studio);
+      color: #000;
+      border-color: var(--accent-studio);
+    }
+
+    /* Live Easing Graph representation */
+    .easing-preview {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 0.5rem;
+    }
+
+    .easing-preview-svg {
+      width: 48px;
+      height: 48px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.2);
+    }
+
+    .easing-details {
+      flex: 1;
+      font-size: 0.75rem;
+      color: var(--text-studio-secondary);
+    }
+
+    /* Footer Info */
+    .studio-footer {
+      font-size: 0.7rem;
+      color: var(--text-studio-secondary);
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      padding-top: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .studio-footer a {
+      color: var(--accent-studio);
+      text-decoration: none;
+    }
+
+    /* DEVICE PREVIEW LAYOUT */
+    .device-container {
+      position: relative;
+      background: #fff4c2; /* Vast Soft Cream Background */
+      color: #0f172a; /* Vast Ink text */
+      border-radius: 24px;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8),
+                  0 0 0 12px rgba(255, 255, 255, 0.02),
+                  inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: width 0.5s var(--easing-curve), height 0.5s var(--easing-curve);
+    }
+
+    /* Device aspect ratio modes */
+    .ratio-reels {
+      width: 360px;
+      height: 640px; /* 9:16 frame */
+    }
+
+    .ratio-post {
+      width: 480px;
+      height: 480px; /* 1:1 square */
+    }
+
+    .ratio-app {
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .device-decorations {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .ratio-reels .device-decorations::before {
+      /* Notch/Dynamic Island mockup for Reels view */
+      content: '';
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 110px;
+      height: 28px;
+      background: #000;
+      border-radius: 20px;
+      z-index: 6;
+      opacity: 0.85;
+    }
+
+    .ratio-reels .device-decorations::after {
+      /* IG post ui indicators overlay */
+      content: '';
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: rgba(15, 23, 42, 0.4);
+      content: '⚡ @joinvast  |  Vast Brand Concept';
+    }
+
+    /* THE ANIMATION WORKSPACE */
+    .animation-screen {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 1.5rem; /* Reduced to maximize horizontal breathing room */
+    }
+
+    /* BRAND DESIGN SYSTEM ELEMENTS */
+    .word-composition {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.0rem; /* Reels size optimized to avoid clipping */
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      position: relative;
+      white-space: nowrap;
+    }
+
+    /* Size scaling for 1:1 post and Desktop views */
+    .ratio-post .word-composition {
+      font-size: 2.8rem; /* Scaled down to prevent clipping */
+    }
+
+    .ratio-app .word-composition {
+      font-size: 3.6rem; /* Scaled down to prevent clipping */
+    }
+
+    /* Words styling */
+    .word-prefix-wrapper {
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      width: 0;
+      transition: width var(--duration-enter) var(--easing-curve);
+      /* Prevent descender clipping for letters like 'y' in 'you' */
+      padding-top: 0.15em;
+      padding-bottom: 0.15em;
+      margin-top: -0.15em;
+      margin-bottom: -0.15em;
+    }
+
+    .word-prefix {
+      display: flex;
+      align-items: center;
+      opacity: 0;
+      transform: translateX(-120px);
+      transition: transform var(--duration-enter) var(--easing-curve),
+                  opacity var(--duration-enter) var(--easing-curve);
+      padding-right: 0.22em;
+      font-weight: 400;
+      font-size: 0.9em;
+      letter-spacing: -0.03em;
+    }
+
+    /* The "you" and "we" toggle state */
+    .prefix-noun {
+      position: relative;
+      display: inline-block;
+      width: 2.2em;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .prefix-noun span {
+      display: inline-block;
+      position: absolute;
+      right: 0;
+      top: 0;
+      transition: transform var(--duration-enter) var(--easing-curve),
+                  opacity var(--duration-enter) var(--easing-curve);
+    }
+
+    .prefix-noun .noun-we {
+      position: absolute;
+      right: 0;
+      top: 0;
+      opacity: 0;
+      transform: translateX(-1.2em);
+    }
+
+    .word-anchor {
+      font-weight: 900;
+      text-transform: none;
+      position: relative;
+      transform: translateX(0);
+      transition: transform var(--duration-enter) var(--easing-curve);
+    }
+
+    /* State 5: The "is" linker and Word Wheel */
+    .word-linker {
+      opacity: 0;
+      max-width: 0;
+      margin: 0;
+      overflow: hidden;
+      font-weight: 400;
+      font-size: 0.9em;
+      transform: translateY(20px);
+      transition: max-width var(--duration-enter) var(--easing-curve),
+                  opacity var(--duration-enter) var(--easing-curve),
+                  margin var(--duration-enter) var(--easing-curve),
+                  transform var(--duration-enter) var(--easing-curve);
+      white-space: nowrap;
+    }
+
+    /* Word Wheel container */
+    .wheel-container {
+      opacity: 0;
+      width: 0;
+      max-width: 0;
+      height: 1.1em;
+      overflow: hidden;
+      position: relative;
+      transition: width var(--duration-enter) var(--easing-curve),
+                  max-width var(--duration-enter) var(--easing-curve),
+                  opacity var(--duration-enter) var(--easing-curve);
+    }
+
+    .wheel-track {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: flex;
+      flex-direction: column;
+      transition: transform var(--duration-enter) var(--easing-curve);
+    }
+
+    .wheel-word {
+      height: 1.1em;
+      display: flex;
+      align-items: center;
+      font-weight: 400;
+      font-family: 'Instrument Serif', serif;
+      font-style: italic;
+      color: #0f172a;
+      letter-spacing: -0.01em;
+      padding-right: 0.35em; /* Safe layout buffer for italic font slant */
+      white-space: nowrap;
+    }
+
+    /* END LOCKUP SCREEN */
+    .lockup-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.95);
+      transition: opacity var(--duration-enter) var(--easing-curve),
+                  transform var(--duration-enter) var(--easing-curve);
+      text-align: center;
+    }
+
+    .lockup-brand {
+      font-size: 1.8rem;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .lockup-brand::before {
+      content: '';
+      width: 12px;
+      height: 12px;
+      background: var(--accent-studio);
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(var(--accent-studio-rgb), 0.5);
+    }
+
+    .lockup-tagline {
+      font-size: 2.2rem;
+      font-weight: 400;
+      font-family: 'Instrument Serif', serif;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      color: #0f172a;
+      max-width: 12ch;
+      margin-bottom: 2rem;
+    }
+
+    .ratio-post .lockup-tagline {
+      font-size: 2.8rem;
+      max-width: 14ch;
+    }
+
+    .ratio-app .lockup-tagline {
+      font-size: 3.6rem;
+      max-width: 16ch;
+    }
+
+    .lockup-btn {
+      background: #0f172a;
+      color: #fff4c2;
+      border: none;
+      padding: 0.8rem 1.6rem;
+      border-radius: 100px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      box-shadow: 0 10px 20px -5px rgba(15, 23, 42, 0.2);
+    }
+
+    /* REDUCED MOTION ALTERNATIVES (Crossfades instead of translations) */
+    .reduced-motion-active * {
+      transform: none !important;
+      transition-duration: 250ms !important;
+      animation: none !important;
+    }
+
+    .reduced-motion-active .slide-item {
+      transform: none !important;
+      animation: none !important;
+      transition: opacity 250ms linear !important;
+    }
+
+    .reduced-motion-active .slide-item.active {
+      opacity: 1 !important;
+    }
+
+    .reduced-motion-active .slide-item.leaving {
+      opacity: 0 !important;
+    }
+
+    .reduced-motion-active .word-prefix-wrapper {
+      transition: opacity var(--duration-enter) linear !important;
+    }
+
+    .reduced-motion-active .prefix-noun span {
+      transition: opacity var(--duration-enter) linear !important;
+    }
+
+    .reduced-motion-active .wheel-track {
+      transition: opacity 200ms linear !important;
+    }
+
+    /* MULTI-SLIDE STAGE ARCHITECTURE */
+    #slides-wrapper {
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    .slide-item {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 1;
+      transition: opacity var(--duration-enter) var(--easing-curve),
+                  transform var(--duration-enter) var(--easing-curve);
+    }
+
+    .slide-item.active {
+      opacity: 1;
+      pointer-events: auto;
+      z-index: 3;
+    }
+
+    .slide-item.leaving {
+      opacity: 0;
+      pointer-events: none;
+      z-index: 2;
+      transition-duration: var(--duration-exit) !important;
+    }
+
+    /* TYPE-SPECIFIC STATIC STYLING OVERRIDES */
+
+    /* Type 4: Collision Slam starting layout */
+    .slide-item[data-type="4"] .word-prefix-wrapper {
+      width: auto;
+      overflow: visible;
+      transition: width var(--duration-exit) var(--easing-curve);
+    }
+    .slide-item[data-type="4"] .word-prefix {
+      opacity: 1;
+      transform: translateX(0);
+      transition: transform var(--duration-exit) cubic-bezier(0.15, 0.85, 0.35, 1),
+                  opacity var(--duration-exit) ease-in;
+    }
+    .slide-item[data-type="4"] .word-anchor {
+      transform: translateX(0);
+      transition: transform var(--duration-exit) cubic-bezier(0.15, 0.85, 0.35, 1);
+    }
+    
+    /* Type 4 active transitions inside slide */
+    .slide-item.active[data-type="4"] .word-prefix-wrapper {
+      width: 0px !important;
+    }
+    .slide-item.active[data-type="4"] .word-prefix {
+      opacity: 0;
+      transform: translateX(-350px);
+    }
+    .slide-item.active[data-type="4"] .word-anchor {
+      transform: translateX(-2.5em);
+    }
+
+    /* Slide type 2: "you are" */
+    .slide-item[data-type="2"] .noun-you {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    .slide-item[data-type="2"] .noun-we {
+      opacity: 0;
+      transform: translateX(-1.2em);
+    }
+    
+    /* Slide type 3: "we are" */
+    .slide-item[data-type="3"] .noun-you {
+      opacity: 0;
+      transform: translateX(-1.2em);
+    }
+    .slide-item[data-type="3"] .noun-we {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .slide-item.active[data-type="2"] .word-prefix,
+    .slide-item.active[data-type="3"] .word-prefix {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    /* Type 5: Word wheel spin static layout */
+    .slide-item[data-type="5"] .word-linker {
+      opacity: 1;
+      max-width: 1.5em;
+      margin: 0 0.25em;
+      transform: translateY(0);
+    }
+    .slide-item[data-type="5"] .wheel-container {
+      opacity: 1;
+      width: 6.0em;
+      max-width: 6.5em;
+      height: 1.1em;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Type 6: Ending lockup static layout */
+    .slide-item[data-type="6"] .lockup-container {
+      opacity: 1;
+      transform: scale(1);
+      pointer-events: auto;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    /* SMART TRANSITIONS INTRO & OUTRO ENGINE */
+
+    /* --- INTROS (Entrance Animations on .slide-item.active) --- */
+    
+    /* 1. Slide In Left */
+    .slide-item.active.device-intro-slide-left {
+      animation: hfSlideLeftIn var(--duration-enter) var(--easing-curve) forwards !important;
+    }
+    @keyframes hfSlideLeftIn {
+      0% { transform: translateX(-150px); opacity: 0; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+
+    /* 2. Slide In Right */
+    .slide-item.active.device-intro-slide-right {
+      animation: hfSlideRightIn var(--duration-enter) var(--easing-curve) forwards !important;
+    }
+    @keyframes hfSlideRightIn {
+      0% { transform: translateX(150px); opacity: 0; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+
+    /* 3. Drop Down */
+    .slide-item.active.device-intro-drop-down {
+      animation: hfDropIn var(--duration-enter) var(--easing-curve) forwards !important;
+    }
+    @keyframes hfDropIn {
+      0% { transform: translateY(-80px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    /* 4. Rise Up */
+    .slide-item.active.device-intro-rise-up {
+      animation: hfRiseIn var(--duration-enter) var(--easing-curve) forwards !important;
+    }
+    @keyframes hfRiseIn {
+      0% { transform: translateY(80px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+
+    /* 5. Scale Up */
+    .slide-item.active.device-intro-scale-up {
+      animation: hfScaleIn var(--duration-enter) var(--easing-curve) forwards !important;
+    }
+    @keyframes hfScaleIn {
+      0% { transform: scale(0.7); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    /* 6. 3D Flip-In */
+    .slide-item.active.device-intro-3d-flip {
+      animation: hf3dFlipIn var(--duration-enter) var(--easing-curve) forwards !important;
+      perspective: 1000px;
+    }
+    @keyframes hf3dFlipIn {
+      0% { transform: rotateX(-90deg) translateZ(50px); opacity: 0; }
+      100% { transform: rotateX(0deg) translateZ(0); opacity: 1; }
+    }
+
+    /* 7. Elastic Spring */
+    .slide-item.active.device-intro-elastic {
+      animation: hfElasticIn var(--duration-enter) cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+    }
+    @keyframes hfElasticIn {
+      0% { transform: scaleX(0.4) translateX(-80px); opacity: 0; }
+      70% { transform: scaleX(1.1) translateX(10px); opacity: 0.9; }
+      100% { transform: scaleX(1) translateX(0); opacity: 1; }
+    }
+
+    /* --- OUTROS (Exit Animations on .slide-item.leaving) --- */
+    
+    /* 1. Slide Out Left */
+    .slide-item.leaving.device-outro-slide-left {
+      animation: hfSlideLeftOut var(--duration-exit) var(--easing-curve) forwards !important;
+    }
+    @keyframes hfSlideLeftOut {
+      0% { transform: translateX(0); opacity: 1; }
+      100% { transform: translateX(-150px); opacity: 0; }
+    }
+
+    /* 2. Slide Out Right */
+    .slide-item.leaving.device-outro-slide-right {
+      animation: hfSlideRightOut var(--duration-exit) var(--easing-curve) forwards !important;
+    }
+    @keyframes hfSlideRightOut {
+      0% { transform: translateX(0); opacity: 1; }
+      100% { transform: translateX(150px); opacity: 0; }
+    }
+
+    /* 3. Melt Down */
+    .slide-item.leaving.device-outro-drop-down {
+      animation: hfDropOut var(--duration-exit) var(--easing-curve) forwards !important;
+    }
+    @keyframes hfDropOut {
+      0% { transform: translateY(0); opacity: 1; }
+      100% { transform: translateY(80px); opacity: 0; }
+    }
+
+    /* 4. Lift Up */
+    .slide-item.leaving.device-outro-lift-up {
+      animation: hfLiftOut var(--duration-exit) var(--easing-curve) forwards !important;
+    }
+    @keyframes hfLiftOut {
+      0% { transform: translateY(0); opacity: 1; }
+      100% { transform: translateY(-80px); opacity: 0; }
+    }
+
+    /* 5. Scale Down */
+    .slide-item.leaving.device-outro-scale-down {
+      animation: hfScaleOut var(--duration-exit) var(--easing-curve) forwards !important;
+    }
+    @keyframes hfScaleOut {
+      0% { transform: scale(1); opacity: 1; }
+      100% { transform: scale(0.7); opacity: 0; }
+    }
+
+    /* 6. 3D Flip-Out */
+    .slide-item.leaving.device-outro-3d-flip {
+      animation: hf3dFlipOut var(--duration-exit) var(--easing-curve) forwards !important;
+      perspective: 1000px;
+    }
+    @keyframes hf3dFlipOut {
+      0% { transform: rotateX(0deg) translateZ(0); opacity: 1; }
+      100% { transform: rotateX(90deg) translateZ(50px); opacity: 0; }
+    }
+
+    /* 7. Elastic Exit */
+    .slide-item.leaving.device-outro-elastic {
+      animation: hfElasticOut var(--duration-exit) cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+    }
+    @keyframes hfElasticOut {
+      0% { transform: scaleX(1) translateX(0); opacity: 1; }
+      30% { transform: scaleX(1.1) translateX(10px); opacity: 0.9; }
+      100% { transform: scaleX(0.4) translateX(-80px); opacity: 0; }
+    }
+
+    /* 8. Collision Outros (For Slide Type 4 Exits) */
+    .slide-item.leaving.device-outro-slam-left {
+      animation: hfSlamLeftOut var(--duration-exit) cubic-bezier(0.15, 0.85, 0.35, 1) forwards !important;
+    }
+    @keyframes hfSlamLeftOut {
+      0% { transform: translateX(0); opacity: 1; }
+      100% { transform: translateX(-100%); opacity: 0; }
+    }
+
+    .slide-item.leaving.device-outro-slam-reverse {
+      animation: hfSlamRightOut var(--duration-exit) cubic-bezier(0.15, 0.85, 0.35, 1) forwards !important;
+    }
+    @keyframes hfSlamRightOut {
+      0% { transform: translateX(0); opacity: 1; }
+      100% { transform: translateX(100%); opacity: 0; }
+    }
+
+    .device-outro-slam-reverse.leaving-state-4 .word-prefix {
+      opacity: 0;
+      transform: translateX(350px) !important;
+      transition: transform var(--duration-exit) cubic-bezier(0.15, 0.85, 0.35, 1),
+                  opacity var(--duration-exit) ease-in !important;
+    }
+    .device-outro-slam-reverse.leaving-state-4 .word-anchor {
+      transform: translateX(2.5em) !important;
+      transition: transform var(--duration-exit) cubic-bezier(0.15, 0.85, 0.35, 1) !important;
+    }
+
+    /* --- GRANULAR KINETIC TRANSITIONS --- */
+
+    /* 1. Stationary / Pure Word Swap (Frame 2 <-> Frame 3) */
+    .slide-item.active.device-intro-inline-swap {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+      transition: none !important;
+      z-index: 3;
+    }
+    .slide-item.leaving.device-outro-inline-swap {
+      animation: none !important;
+      opacity: 1 !important; /* Keep visible so stationary elements don't blink/fade */
+      transform: none !important;
+      transition: none !important;
+      z-index: 2;
+    }
+    .slide-item.active.device-intro-inline-swap .word-prefix-wrapper,
+    .slide-item.leaving.device-outro-inline-swap .word-prefix-wrapper {
+      transition: none !important;
+    }
+    .slide-item.active.device-intro-inline-swap .word-prefix,
+    .slide-item.leaving.device-outro-inline-swap .word-prefix {
+      opacity: 1 !important;
+      transform: none !important;
+      transition: none !important;
+    }
+
+    @keyframes hfRollUpIn {
+      0% { transform: translateY(1.2em); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes hfRollUpOut {
+      0% { transform: translateY(0); opacity: 1; }
+      100% { transform: translateY(-1.2em); opacity: 0; }
+    }
+
+    /* 2. Seamless Shift (Frame 3 -> Frame 5) */
+    .slide-item.leaving.device-outro-seamless-shift {
+      animation: none !important;
+      opacity: 1 !important; /* Keep visible under the active slide */
+      transform: none !important;
+      transition: none !important;
+      z-index: 2;
+    }
+    .slide-item.leaving.device-outro-seamless-shift .word-prefix-wrapper {
+      width: 0px !important;
+      transition: width var(--duration-enter) var(--easing-curve) !important;
+    }
+    .slide-item.leaving.device-outro-seamless-shift .word-prefix {
+      opacity: 0 !important;
+      transform: translateX(-40px) !important;
+      transition: width var(--duration-enter) var(--easing-curve),
+                  opacity var(--duration-enter) var(--easing-curve),
+                  transform var(--duration-enter) var(--easing-curve) !important;
+    }
+    .slide-item.leaving.device-outro-seamless-shift .word-anchor {
+      opacity: 0 !important;
+      transition: none !important;
+    }
+
+    .slide-item.active.device-intro-seamless-shift {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+      transition: none !important;
+      z-index: 3;
+    }
+    /* Linker starts collapsed and rolls up after a slight delay */
+    .slide-item.active.device-intro-seamless-shift .word-linker {
+      animation: hfSeamlessLinker var(--duration-enter) var(--easing-curve) both !important;
+      animation-delay: 200ms !important;
+    }
+    /* Wheel starts collapsed and grows after a staggered delay */
+    .slide-item.active.device-intro-seamless-shift .wheel-container {
+      animation: hfSeamlessWheel var(--duration-enter) var(--easing-curve) both !important;
+      animation-delay: 250ms !important;
+    }
+
+    @keyframes hfSeamlessLinker {
+      0% {
+        opacity: 0;
+        max-width: 0;
+        margin: 0;
+        transform: translateY(20px);
+      }
+      100% {
+        opacity: 1;
+        max-width: 1.5em;
+        margin: 0 0.25em;
+        transform: translateY(0);
+      }
+    }
+    @keyframes hfSeamlessWheel {
+      0% {
+        opacity: 0;
+        width: 0;
+        max-width: 0;
+      }
+      100% {
+        opacity: 1;
+        width: 6.0em;
+        max-width: 6.5em;
+      }
+    }
+
+    /* --- GRANULAR WORD-LEVEL CSS OVERRIDES & MOVEMENT --- */
+
+    /* 1. Pronoun Swaps & Animations */
+    /* Roll Up/Down */
+    .slide-item.active[data-type="3"] .intro-noun-roll-up .noun-we {
+      animation: hfRollUpIn var(--duration-enter) var(--easing-curve) both !important;
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+    .slide-item.active[data-type="3"] .intro-noun-roll-up .noun-you {
+      animation: hfRollUpOut var(--duration-enter) var(--easing-curve) both !important;
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+    .slide-item.active[data-type="2"] .intro-noun-roll-up .noun-you {
+      animation: hfRollUpIn var(--duration-enter) var(--easing-curve) both !important;
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+    .slide-item.active[data-type="2"] .intro-noun-roll-up .noun-we {
+      animation: hfRollUpOut var(--duration-enter) var(--easing-curve) both !important;
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+
+    /* Horizontal Slide */
+    .slide-item.active[data-type="3"] .intro-noun-slide .noun-we {
+      animation: hfWordSlideIn var(--duration-enter) var(--easing-curve) both !important;
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+    .slide-item.active[data-type="3"] .intro-noun-slide .noun-you {
+      animation: hfWordSlideOut var(--duration-enter) var(--easing-curve) both !important;
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+    .slide-item.active[data-type="2"] .intro-noun-slide .noun-you {
+      animation: hfWordSlideIn var(--duration-enter) var(--easing-curve) both !important;
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+    .slide-item.active[data-type="2"] .intro-noun-slide .noun-we {
+      animation: hfWordSlideOut var(--duration-enter) var(--easing-curve) both !important;
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+
+    /* Gentle Fade */
+    .slide-item.active[data-type="3"] .intro-noun-fade .noun-we {
+      animation: hfWordFadeIn var(--duration-enter) ease-in-out both !important;
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+    .slide-item.active[data-type="3"] .intro-noun-fade .noun-you {
+      animation: hfWordFadeOut var(--duration-enter) ease-in-out both !important;
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+    .slide-item.active[data-type="2"] .intro-noun-fade .noun-you {
+      animation: hfWordFadeIn var(--duration-enter) ease-in-out both !important;
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+    .slide-item.active[data-type="2"] .intro-noun-fade .noun-we {
+      animation: hfWordFadeOut var(--duration-enter) ease-in-out both !important;
+      position: absolute;
+      right: 0;
+      top: 0;
+    }
+
+    /* 100% Stationary (Static) */
+    .slide-item[data-type="3"] .intro-noun-static .noun-we,
+    .slide-item[data-type="2"] .intro-noun-static .noun-you,
+    .slide-item[data-type="3"] .outro-noun-static .noun-we,
+    .slide-item[data-type="2"] .outro-noun-static .noun-you {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+      position: absolute !important;
+      right: 0 !important;
+      top: 0 !important;
+    }
+    .slide-item[data-type="3"] .intro-noun-static .noun-you,
+    .slide-item[data-type="2"] .intro-noun-static .noun-we,
+    .slide-item[data-type="3"] .outro-noun-static .noun-you,
+    .slide-item[data-type="2"] .outro-noun-static .noun-we {
+      animation: none !important;
+      opacity: 0 !important;
+      transform: none !important;
+      position: absolute !important;
+      right: 0 !important;
+      top: 0 !important;
+      pointer-events: none;
+    }
+
+    /* --- Granular Pronoun Outro / Leaving Animations --- */
+    /* Roll Up Out */
+    .slide-item.leaving[data-type="3"] .outro-noun-roll-up .noun-we,
+    .slide-item.leaving[data-type="3"] .outro-noun-default .noun-we {
+      animation: hfRollUpOut var(--duration-exit) var(--easing-curve) both !important;
+      position: absolute; right: 0; top: 0;
+    }
+    .slide-item.leaving[data-type="2"] .outro-noun-roll-up .noun-you,
+    .slide-item.leaving[data-type="2"] .outro-noun-default .noun-you {
+      animation: hfRollUpOut var(--duration-exit) var(--easing-curve) both !important;
+      position: absolute; right: 0; top: 0;
+    }
+
+    /* Horizontal Slide Out */
+    .slide-item.leaving[data-type="3"] .outro-noun-slide .noun-we {
+      animation: hfWordSlideOut var(--duration-exit) var(--easing-curve) both !important;
+      position: absolute; right: 0; top: 0;
+    }
+    .slide-item.leaving[data-type="2"] .outro-noun-slide .noun-you {
+      animation: hfWordSlideOut var(--duration-exit) var(--easing-curve) both !important;
+      position: absolute; right: 0; top: 0;
+    }
+
+    /* Gentle Fade Out */
+    .slide-item.leaving[data-type="3"] .outro-noun-fade .noun-we {
+      animation: hfWordFadeOut var(--duration-exit) ease-in-out both !important;
+      position: absolute; right: 0; top: 0;
+    }
+    .slide-item.leaving[data-type="2"] .outro-noun-fade .noun-you {
+      animation: hfWordFadeOut var(--duration-exit) ease-in-out both !important;
+      position: absolute; right: 0; top: 0;
+    }
+
+    .slide-item.leaving .outro-noun-static .noun-we,
+    .slide-item.leaving .outro-noun-static .noun-you {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+      position: absolute !important;
+      right: 0 !important;
+      top: 0 !important;
+    }
+
+    /* Map intro-noun-default Active States to Roll Up for out-of-the-box convenience */
+    .slide-item.active[data-type="3"] .intro-noun-default .noun-we {
+      animation: hfRollUpIn var(--duration-enter) var(--easing-curve) both !important;
+      position: absolute; right: 0; top: 0;
+    }
+    .slide-item.active[data-type="3"] .intro-noun-default .noun-you {
+      animation: hfRollUpOut var(--duration-enter) var(--easing-curve) both !important;
+      position: absolute; right: 0; top: 0;
+    }
+    .slide-item.active[data-type="2"] .intro-noun-default .noun-you {
+      animation: hfRollUpIn var(--duration-enter) var(--easing-curve) both !important;
+      position: absolute; right: 0; top: 0;
+    }
+    .slide-item.active[data-type="2"] .intro-noun-default .noun-we {
+      animation: hfRollUpOut var(--duration-enter) var(--easing-curve) both !important;
+      position: absolute; right: 0; top: 0;
+    }
+
+    /* 2. Verb ("are") Custom Controls */
+    .slide-item.active .intro-verb-slide {
+      animation: hfWordSlideIn var(--duration-enter) var(--easing-curve) both !important;
+    }
+    .slide-item.leaving .outro-verb-slide {
+      animation: hfWordSlideOut var(--duration-exit) var(--easing-curve) both !important;
+    }
+
+    .slide-item.active .intro-verb-fade {
+      animation: hfWordFadeIn var(--duration-enter) ease-in-out both !important;
+    }
+    .slide-item.leaving .outro-verb-fade {
+      animation: hfWordFadeOut var(--duration-exit) ease-in-out both !important;
+    }
+
+    .slide-item .intro-verb-static,
+    .slide-item .outro-verb-static {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+
+    /* 3. Anchor ("Vast") Custom Controls */
+    .slide-item.active .intro-anchor-slide-center {
+      animation: hfAnchorSlideCenter var(--duration-enter) var(--easing-curve) both !important;
+    }
+    .slide-item.leaving .outro-anchor-slide-center {
+      animation: hfAnchorSlideCenterOut var(--duration-exit) var(--easing-curve) both !important;
+    }
+
+    .slide-item.active .intro-anchor-slide-seamless {
+      animation: hfAnchorSlideSeamless var(--duration-enter) var(--easing-curve) both !important;
+    }
+    .slide-item.leaving .outro-anchor-slide-seamless {
+      animation: hfAnchorSlideSeamlessOut var(--duration-exit) var(--easing-curve) both !important;
+    }
+
+    .slide-item.active .intro-anchor-fade {
+      animation: hfWordFadeIn var(--duration-enter) ease-in-out both !important;
+    }
+    .slide-item.leaving .outro-anchor-fade {
+      animation: hfWordFadeOut var(--duration-exit) ease-in-out both !important;
+    }
+
+    .slide-item .intro-anchor-static,
+    .slide-item .outro-anchor-static {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+
+    /* 4. Linker ("is") Controls */
+    .slide-item.active .intro-linker-roll-up {
+      animation: hfSeamlessLinker var(--duration-enter) var(--easing-curve) both !important;
+    }
+    .slide-item.leaving .outro-linker-roll-up {
+      animation: hfSeamlessLinkerOut var(--duration-exit) var(--easing-curve) both !important;
+    }
+
+    .slide-item.active .intro-linker-fade {
+      animation: hfWordFadeIn var(--duration-enter) ease-in-out both !important;
+    }
+    .slide-item.leaving .outro-linker-fade {
+      animation: hfWordFadeOut var(--duration-exit) ease-in-out both !important;
+    }
+
+    .slide-item .intro-linker-static,
+    .slide-item .outro-linker-static {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+      max-width: 1.5em;
+      margin: 0 0.25em;
+    }
+
+    /* 5. Wheel ("is [wheel]") Controls */
+    .slide-item.active .intro-wheel-expand {
+      animation: hfSeamlessWheel var(--duration-enter) var(--easing-curve) both !important;
+    }
+    .slide-item.leaving .outro-wheel-expand {
+      animation: hfSeamlessWheelOut var(--duration-exit) var(--easing-curve) both !important;
+    }
+
+    .slide-item.active .intro-wheel-fade-zoom {
+      animation: hfWordFadeZoomIn var(--duration-enter) var(--easing-curve) both !important;
+    }
+    .slide-item.leaving .outro-wheel-fade-zoom {
+      animation: hfWordFadeZoomOut var(--duration-exit) var(--easing-curve) both !important;
+    }
+
+    .slide-item .intro-wheel-static,
+    .slide-item .outro-wheel-static {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+      width: 6.0em;
+      max-width: 6.5em;
+    }
+
+
+    /* Word-Level Helper Keyframes */
+    @keyframes hfWordSlideIn {
+      0% { transform: translateX(-40px); opacity: 0; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes hfWordSlideOut {
+      0% { transform: translateX(0); opacity: 1; }
+      100% { transform: translateX(40px); opacity: 0; }
+    }
+    @keyframes hfWordFadeIn {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+    @keyframes hfWordFadeOut {
+      0% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    @keyframes hfWordFadeZoomIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes hfWordFadeZoomOut {
+      0% { transform: scale(1); opacity: 1; }
+      100% { transform: scale(0.8); opacity: 0; }
+    }
+    @keyframes hfSeamlessLinkerOut {
+      0% { opacity: 1; max-width: 1.5em; margin: 0 0.25em; transform: translateY(0); }
+      100% { opacity: 0; max-width: 0; margin: 0; transform: translateY(20px); }
+    }
+    @keyframes hfSeamlessWheelOut {
+      0% { opacity: 1; width: 6.0em; max-width: 6.5em; }
+      100% { opacity: 0; width: 0; max-width: 0; }
+    }
+    @keyframes hfAnchorSlideCenter {
+      0% { transform: translateX(80px); opacity: 0; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes hfAnchorSlideCenterOut {
+      0% { transform: translateX(0); opacity: 1; }
+      100% { transform: translateX(-80px); opacity: 0; }
+    }
+    @keyframes hfAnchorSlideSeamless {
+      0% { transform: translateX(4.2em); opacity: 1; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes hfAnchorSlideSeamlessOut {
+      0% { transform: translateX(0); opacity: 1; }
+      100% { transform: translateX(-4.2em); opacity: 0; }
+    }
+
+    /* Storyboard list and items */
+    .storyboard-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      padding: 0.6rem 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      user-select: none;
+      margin-bottom: 0.35rem;
+    }
+
+    .storyboard-item:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .storyboard-item.active {
+      background: rgba(var(--accent-studio-rgb), 0.08);
+      border-color: var(--accent-studio);
+    }
+
+    .storyboard-item-info {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      pointer-events: none;
+    }
+
+    .storyboard-item-badge {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-studio-primary);
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+
+    .storyboard-item.active .storyboard-item-badge {
+      background: var(--accent-studio);
+      color: #000;
+    }
+
+    .storyboard-item-title {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-studio-primary);
+    }
+
+    .storyboard-item.active .storyboard-item-title {
+      color: var(--accent-studio);
+    }
+
+    .storyboard-item-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .storyboard-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text-studio-secondary);
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .storyboard-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-studio-primary);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .storyboard-btn:disabled {
+      opacity: 0.25;
+      cursor: not-allowed;
+    }
+
+    .storyboard-btn.delete:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    /* Word Customizer Items */
+    .word-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-radius: 6px;
+      padding: 0.45rem 0.65rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .word-item-text {
+      font-size: 0.78rem;
+      color: var(--text-studio-primary);
+    }
+
+    .word-item-delete {
+      background: none;
+      border: none;
+      color: var(--text-studio-secondary);
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 0 0.2rem;
+      line-height: 1;
+      transition: color 0.15s ease;
+    }
+
+    .word-item-delete:hover {
+      color: #ef4444;
+    }
+
+    /* Transition Options (Pills) */
+    .transition-pill-option {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      padding: 0.6rem 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .transition-pill-option:hover {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .transition-pill-option.active {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: var(--accent-studio);
+    }
+
+    .transition-pill-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-studio-primary);
+    }
+
+    .transition-pill-option.active .transition-pill-title {
+      color: var(--accent-studio);
+    }
+
+    .transition-pill-desc {
+      font-size: 0.68rem;
+      color: var(--text-studio-secondary);
+      margin-top: 0.15rem;
+      line-height: 1.3;
+    }
+
+    .transition-pill-active-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+
+  </style>
+</head>
+<body>
+
+
+  <!-- STUDIO SIDEBAR (LEFT PANEL) -->
+  <div class="studio-sidebar">
+
+    <div class="studio-title" style="margin-bottom: 1.25rem;">
+      <h1>Vast Motion <span>Studio</span></h1>
+      <p>Interactive concept prototyping &amp; storyboarding framework for brand campaigns.</p>
+    </div>
+
+    <div class="section-title">Canvas Frame Preset</div>
+    <div class="ratio-toggles control-group">
+      <button class="ratio-btn active" onclick="setRatio('reels')" title="Reels / Story format">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+        9:16 Reels
+      </button>
+      <button class="ratio-btn" onclick="setRatio('post')" title="Instagram Square post">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg>
+        1:1 Post
+      </button>
+      <button class="ratio-btn" onclick="setRatio('app')" title="Full viewport scale">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+        Mini-App
+      </button>
+    </div>
+
+    <div class="section-title">Timing &amp; Easing Dynamics</div>
+    <div class="control-group">
+      <div class="control-row">
+        <label>F1-F3 Intro Transition <span id="val-speed-intro">500ms</span></label>
+        <input type="range" id="param-speed-intro" min="100" max="1500" step="50" value="500" oninput="updateTiming()" onchange="saveSettingsToLocalStorage()">
+      </div>
+      <div class="control-row">
+        <label>F4 Collision Slam <span id="val-speed-collision">375ms</span></label>
+        <input type="range" id="param-speed-collision" min="100" max="1000" step="25" value="375" oninput="updateTiming()" onchange="saveSettingsToLocalStorage()">
+      </div>
+      <div class="control-row">
+        <label>Wheel Word Cycle Rate <span id="val-speed-wheel-tick">450ms</span></label>
+        <input type="range" id="param-speed-wheel-tick" min="100" max="1500" step="50" value="450" oninput="updateTiming()" onchange="saveSettingsToLocalStorage()">
+      </div>
+      <div class="control-row">
+        <label>Final Word Pause <span id="val-speed-wheel-pause">1250ms</span></label>
+        <input type="range" id="param-speed-wheel-pause" min="200" max="3000" step="50" value="1250" oninput="updateTiming()" onchange="saveSettingsToLocalStorage()">
+      </div>
+      <div class="control-row">
+        <label>Acceleration Easing Curve</label>
+        <select id="param-easing" onchange="updateEasing(this.value)">
+          <option value="cubic-bezier(0.25, 1, 0.5, 1)">Quart Decelerate (Refined, Smooth)</option>
+          <option value="cubic-bezier(0.16, 1, 0.3, 1)">Expo Decelerate (Snappy, Decisive)</option>
+          <option value="cubic-bezier(0.22, 1, 0.36, 1)">Quint Decelerate (Dramatic, Premium)</option>
+          <option value="ease-out">Standard Easing (Saas Default)</option>
+        </select>
+      </div>
+      <div class="easing-preview">
+        <svg class="easing-preview-svg" viewBox="0 0 50 50">
+          <path id="easing-curve-path" d="M 5,45 C 15,5 30,5 45,5" fill="none" stroke="#ffcc00" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="5" cy="45" r="3" fill="#ffffff" />
+          <circle cx="45" cy="5" r="3" fill="#ffffff" />
+        </svg>
+        <div class="easing-details">
+          <div id="easing-lbl" style="font-weight:600; color: #fff;">Quart Out</div>
+          <div id="easing-css" style="font-family:monospace; font-size: 0.65rem;">cubic-bezier(0.25, 1, 0.5, 1)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Timeline Controller</div>
+    <div class="control-group">
+      <div class="playback-controls">
+        <button class="btn-primary" id="play-pause-btn" onclick="togglePlay()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+          Pause Loop
+        </button>
+        <button class="btn-secondary" onclick="restartLoop()">Replay</button>
+      </div>
+      <div class="switch-row control-group" style="margin-bottom: 0.75rem;" onclick="toggleReducedMotion()">
+        <span>Prefers Reduced Motion</span>
+        <label class="switch">
+          <input type="checkbox" id="reduced-motion-chk">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="control-row">
+        <label>Manual Storyboard Stepper</label>
+        <div class="stepper" id="storyboard-stepper">
+          <!-- Dynamically populated buttons -->
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Storyboard Director</div>
+    <div class="control-group">
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+        <select id="new-frame-type" style="flex: 1; padding: 0.6rem; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: #131520; color: #fff; font-size: 0.8rem;">
+          <option value="1">Vast Intro (Frame 1)</option>
+          <option value="2">"you are" Prefix (Frame 2)</option>
+          <option value="3">"we are" Prefix (Frame 3)</option>
+          <option value="4">Collision Slam (Frame 4)</option>
+          <option value="5">Word Wheel (Frame 5)</option>
+          <option value="6">Final Lockup (Frame 6)</option>
+        </select>
+        <button class="btn-primary" onclick="addFrame()" style="flex: 0 0 auto; width: 40px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; font-weight: 700; border-radius: 8px;">+</button>
+      </div>
+      <div id="storyboard-frame-list" style="display: flex; flex-direction: column; gap: 0.25rem; max-height: 280px; overflow-y: auto; padding-right: 0.25rem;">
+        <!-- Dynamically populated frames -->
+      </div>
+    </div>
+
+    <div class="section-title">Brand Landing Lockup</div>
+    <div class="control-group">
+      <div class="control-row">
+        <label>Ending Slogan Variant</label>
+        <select id="param-lockup" onchange="updateLockup(this.value)">
+          <option value="A">"You are Vast. Your tools should be too."</option>
+          <option value="B" selected>"Vast — the vegan assistant for everything."</option>
+          <option value="C">"We are Vast — one movement, one map."</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-title">Smart Transition Director</div>
+    <div class="control-group" id="transition-inspector-panel">
+      <div style="font-size: 0.75rem; color: var(--text-studio-secondary); font-style: italic;">
+        Select a frame from the Storyboard Director to customize its entrance/exit transitions.
+      </div>
+    </div>
+
+    <div class="section-title">Word Wheel Customizer</div>
+    <div class="control-group">
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem;">
+        <input type="text" id="new-word-input" placeholder="Add custom word..." style="flex: 1; padding: 0.6rem; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: #131520; color: #fff; font-size: 0.8rem;" onkeydown="if(event.key === 'Enter') addWord()">
+        <button class="btn-primary" onclick="addWord()" style="flex: 0 0 auto; width: 40px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; font-weight: 700; border-radius: 8px;">+</button>
+      </div>
+      <div id="custom-word-list" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 160px; overflow-y: auto; padding-right: 0.25rem;">
+        <!-- Items will be rendered here dynamically -->
+      </div>
+    </div>
+
+    <div class="section-title">Storyboard Portability</div>
+    <div class="control-group">
+      <div style="font-size: 0.75rem; color: var(--text-studio-secondary); margin-bottom: 0.75rem; line-height: 1.35;">
+        Export your complete studio setup (storyboards, custom transitions, timings, and word lists) to a portable JSON file, or load a saved configuration.
+      </div>
+      <div style="display: flex; gap: 0.5rem;">
+        <button class="btn-secondary" style="flex: 1; padding: 0.6rem; font-size: 0.78rem;" onclick="exportConceptJSON()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 0.3rem;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          Export JSON
+        </button>
+        <label class="btn-secondary" style="flex: 1; padding: 0.6rem; font-size: 0.78rem; display: flex; align-items: center; justify-content: center; gap: 0.3rem; cursor: pointer; text-align: center;">
+          <input type="file" id="import-json-file" accept=".json" onchange="importConceptJSON(event)" style="display: none;">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-right: 0.3rem;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+          Import JSON
+        </label>
+      </div>
+    </div>
+
+    <div class="live-monitor" style="background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.03); border-radius: 12px; padding: 1rem; margin-bottom: 1rem; font-family: monospace; font-size: 0.72rem; line-height: 1.5; color: var(--text-studio-secondary);">
+      <div style="font-weight: 700; color: var(--accent-studio); margin-bottom: 0.5rem;">// LIVE TRANSITION TELEMETRY</div>
+      <div>Active Frame: <span id="telemetry-frame" style="color: #fff;">Frame 1 (Anchor)</span></div>
+      <div>Entrance Dynamics: <span id="telemetry-intro" style="color: #fff;">default</span></div>
+      <div>Exit Dynamics: <span id="telemetry-outro" style="color: #fff;">default</span></div>
+      <div>Deceleration Curve: <span id="telemetry-curve" style="color: #fff;">Quart Out</span></div>
+      <div>Entry Delta: <span id="telemetry-enter" style="color: #fff;">500ms</span></div>
+      <div>Exit Delta: <span id="telemetry-exit" style="color: #fff;">375ms</span></div>
+      <div>Wheel Tick Rate: <span id="telemetry-wheel-tick" style="color: #fff;">450ms</span></div>
+      <div>Final Word Pause: <span id="telemetry-wheel-pause" style="color: #fff;">1250ms</span></div>
+      <div>A11y Target: <span id="telemetry-a11y" style="color: #fff;">Standard Motion</span></div>
+    </div>
+
+    <div class="studio-footer">
+      <div>Vast Motion Studio v1.3.0</div>
+      <div>Built with the <a href="file:///Users/steven/App%20Build/Skills/Global/impeccable/SKILL.md">Impeccable Design Core</a>.</div>
+      <button onclick="resetConceptToDefault()" style="background: none; border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; font-size: 0.68rem; font-weight: 600; padding: 0.4rem; border-radius: 6px; cursor: pointer; text-transform: uppercase; letter-spacing: 0.05em; transition: all 0.2s ease; margin-top: 0.5rem; text-align: center; width: 100%;">Reset to Baseline Defaults</button>
+    </div>
+
+  </div><!-- END SIDEBAR -->
+
+  <!-- RIGHT DEVICE PREVIEW -->
+  <div class="studio-preview-area">
+    <div id="device" class="device-container ratio-reels">
+      <div class="device-decorations"></div>
+      <div class="animation-screen">
+        <div id="slides-wrapper">
+          <!-- Dynamically populated slides by JavaScript renderDeviceSlides() -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATE MACHINE CONTROL SCRIPT -->
+  <script>
+    // State machine parameters
+    let storyboard = [
+      { id: 'f1', type: 1, selectedIntro: 'default', selectedOutro: 'default' },
+      { 
+        id: 'f2', 
+        type: 2, 
+        selectedIntro: 'default', 
+        selectedOutro: 'device-outro-inline-swap',
+        pronounAnim: 'default',
+        verbAnim: 'default',
+        anchorAnim: 'default',
+        pronounOutro: 'default',
+        verbOutro: 'default',
+        anchorOutro: 'default'
+      },
+      { 
+        id: 'f3', 
+        type: 3, 
+        selectedIntro: 'device-intro-inline-swap', 
+        selectedOutro: 'device-outro-seamless-shift',
+        pronounAnim: 'roll-up',
+        verbAnim: 'static',
+        anchorAnim: 'static',
+        pronounOutro: 'roll-up',
+        verbOutro: 'fade',
+        anchorOutro: 'slide-seamless'
+      },
+      { id: 'f4', type: 4, selectedIntro: 'default', selectedOutro: 'default' },
+      { 
+        id: 'f5', 
+        type: 5, 
+        selectedIntro: 'device-intro-seamless-shift', 
+        selectedOutro: 'default',
+        anchorAnim: 'slide-center',
+        linkerAnim: 'roll-up',
+        wheelAnim: 'expand',
+        linkerDelay: 200,
+        wheelDelay: 250,
+        anchorOutro: 'default',
+        linkerOutro: 'default',
+        wheelOutro: 'default'
+      },
+      { id: 'f6', type: 6, selectedIntro: 'default', selectedOutro: 'default' }
+    ];
+    let currentStoryboardIndex = 0;
+    let autoplay = true;
+    let timelineTimeout = null;
+    let wordWheelInterval = null;
+    let reducedMotion = false;
+    let currentRatio = 'reels';
+
+    // Word Wheel customizable list
+    let wheelWords = ['honest', 'kind', 'intelligent', 'useful', 'connected', 'trusted', 'next'];
+
+    // Session Persistence Engine
+    const STORAGE_KEY = 'vast_sandbox_settings_v135';
+
+    function saveSettingsToLocalStorage() {
+      const settings = {
+        storyboard: storyboard,
+        wheelWords: wheelWords,
+        introSpeed: document.getElementById("param-speed-intro").value,
+        collisionSpeed: document.getElementById("param-speed-collision").value,
+        wheelTickSpeed: document.getElementById("param-speed-wheel-tick").value,
+        wheelPauseSpeed: document.getElementById("param-speed-wheel-pause").value,
+        easing: document.getElementById("param-easing").value,
+        lockupVariant: document.getElementById("param-lockup").value,
+        reducedMotion: reducedMotion,
+        ratio: currentRatio
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    }
+
+    function ensureStoryboardHasFrames() {
+      if (!Array.isArray(storyboard) || storyboard.length === 0) {
+        storyboard = [
+          { id: 'f1', type: 1, selectedIntro: 'default', selectedOutro: 'device-outro-seamless-shift' },
+          { 
+            id: 'f2', 
+            type: 2, 
+            selectedIntro: 'device-intro-seamless-shift', 
+            selectedOutro: 'device-outro-inline-swap',
+            pronounAnim: 'default',
+            verbAnim: 'default',
+            anchorAnim: 'static',
+            pronounOutro: 'roll-up',
+            verbOutro: 'static',
+            anchorOutro: 'static'
+          },
+          { 
+            id: 'f3', 
+            type: 3, 
+            selectedIntro: 'device-intro-inline-swap', 
+            selectedOutro: 'device-outro-inline-swap',
+            pronounAnim: 'roll-up',
+            verbAnim: 'static',
+            anchorAnim: 'static',
+            pronounOutro: 'static',
+            verbOutro: 'static',
+            anchorOutro: 'static'
+          },
+          { 
+            id: 'f4', 
+            type: 4, 
+            selectedIntro: 'default', 
+            selectedOutro: 'device-outro-inline-swap',
+            anchorAnim: 'default',
+            anchorOutro: 'static'
+          },
+          { 
+            id: 'f5', 
+            type: 5, 
+            selectedIntro: 'device-intro-seamless-shift', 
+            selectedOutro: 'default',
+            anchorAnim: 'static',
+            linkerAnim: 'roll-up',
+            wheelAnim: 'expand',
+            linkerDelay: 200,
+            wheelDelay: 250,
+            anchorOutro: 'default',
+            linkerOutro: 'default',
+            wheelOutro: 'default'
+          },
+          { id: 'f6', type: 6, selectedIntro: 'default', selectedOutro: 'default' }
+        ];
+        saveSettingsToLocalStorage();
+      }
+    }
+
+    function loadSettingsFromLocalStorage() {
+      const data = localStorage.getItem(STORAGE_KEY);
+      if (!data) return false;
+      try {
+        const settings = JSON.parse(data);
+        if (!settings) return false;
+        
+        if (Array.isArray(settings.storyboard) && settings.storyboard.length > 0) {
+          storyboard = settings.storyboard.map(frame => ({
+            id: frame.id || 'f_' + Math.random().toString(36).substr(2, 9),
+            type: parseInt(frame.type),
+            selectedIntro: frame.selectedIntro || frame.selectedTransition || 'default',
+            selectedOutro: frame.selectedOutro || 'default',
+            pronounAnim: frame.pronounAnim || 'default',
+            verbAnim: frame.verbAnim || 'default',
+            anchorAnim: frame.anchorAnim || 'default',
+            linkerAnim: frame.linkerAnim || 'default',
+            wheelAnim: frame.wheelAnim || 'default',
+            pronounOutro: frame.pronounOutro || 'default',
+            verbOutro: frame.verbOutro || 'default',
+            anchorOutro: frame.anchorOutro || 'default',
+            linkerOutro: frame.linkerOutro || 'default',
+            wheelOutro: frame.wheelOutro || 'default',
+            linkerDelay: frame.linkerDelay !== undefined ? parseInt(frame.linkerDelay) : 200,
+            wheelDelay: frame.wheelDelay !== undefined ? parseInt(frame.wheelDelay) : 250
+          }));
+        }
+        ensureStoryboardHasFrames();
+        
+        if (Array.isArray(settings.wheelWords)) {
+          wheelWords = settings.wheelWords;
+        }
+        
+        if (settings.introSpeed) document.getElementById("param-speed-intro").value = settings.introSpeed;
+        if (settings.collisionSpeed) document.getElementById("param-speed-collision").value = settings.collisionSpeed;
+        if (settings.wheelTickSpeed) document.getElementById("param-speed-wheel-tick").value = settings.wheelTickSpeed;
+        if (settings.wheelPauseSpeed) document.getElementById("param-speed-wheel-pause").value = settings.wheelPauseSpeed;
+        
+        if (settings.easing) {
+          document.getElementById("param-easing").value = settings.easing;
+        }
+        if (settings.lockupVariant) {
+          document.getElementById("param-lockup").value = settings.lockupVariant;
+        }
+        if (settings.reducedMotion !== undefined) {
+          document.getElementById("reduced-motion-chk").checked = settings.reducedMotion;
+          reducedMotion = settings.reducedMotion;
+        }
+        if (settings.ratio) {
+          currentRatio = settings.ratio;
+        }
+        return true;
+      } catch (err) {
+        console.error("Failed to load settings from localStorage:", err);
+        return false;
+      }
+    }
+
+    function resetConceptToDefault() {
+      if (confirm("Are you sure you want to reset all customized settings, transitions, and storyboards back to the baseline defaults?")) {
+        localStorage.removeItem(STORAGE_KEY);
+        window.location.reload();
+      }
+    }
+
+    // Storyboard Portability JSON Exporter & Importer
+    function exportConceptJSON() {
+      const settings = {
+        version: "1.3.0",
+        generator: "Vast Motion Studio",
+        timestamp: new Date().toISOString(),
+        storyboard: storyboard,
+        wheelWords: wheelWords,
+        introSpeed: document.getElementById("param-speed-intro").value,
+        collisionSpeed: document.getElementById("param-speed-collision").value,
+        wheelTickSpeed: document.getElementById("param-speed-wheel-tick").value,
+        wheelPauseSpeed: document.getElementById("param-speed-wheel-pause").value,
+        easing: document.getElementById("param-easing").value,
+        lockupVariant: document.getElementById("param-lockup").value,
+        reducedMotion: reducedMotion,
+        ratio: currentRatio
+      };
+      
+      const jsonString = JSON.stringify(settings, null, 2);
+      const blob = new Blob([jsonString], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `vast_motion_concept_${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function importConceptJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const settings = JSON.parse(e.target.result);
+          if (!settings || !Array.isArray(settings.storyboard)) {
+            alert("Invalid JSON format: File lacks a storyboard configuration.");
+            return;
+          }
+          
+          storyboard = settings.storyboard.map(frame => ({
+            id: frame.id || 'f_' + Math.random().toString(36).substr(2, 9),
+            type: parseInt(frame.type),
+            selectedIntro: frame.selectedIntro || frame.selectedTransition || 'default',
+            selectedOutro: frame.selectedOutro || 'default',
+            pronounAnim: frame.pronounAnim || 'default',
+            verbAnim: frame.verbAnim || 'default',
+            anchorAnim: frame.anchorAnim || 'default',
+            linkerAnim: frame.linkerAnim || 'default',
+            wheelAnim: frame.wheelAnim || 'default',
+            pronounOutro: frame.pronounOutro || 'default',
+            verbOutro: frame.verbOutro || 'default',
+            anchorOutro: frame.anchorOutro || 'default',
+            linkerOutro: frame.linkerOutro || 'default',
+            wheelOutro: frame.wheelOutro || 'default',
+            linkerDelay: frame.linkerDelay !== undefined ? parseInt(frame.linkerDelay) : 200,
+            wheelDelay: frame.wheelDelay !== undefined ? parseInt(frame.wheelDelay) : 250
+          }));
+          
+          if (Array.isArray(settings.wheelWords)) {
+            wheelWords = settings.wheelWords;
+          }
+          
+          if (settings.introSpeed) document.getElementById("param-speed-intro").value = settings.introSpeed;
+          if (settings.collisionSpeed) document.getElementById("param-speed-collision").value = settings.collisionSpeed;
+          if (settings.wheelTickSpeed) document.getElementById("param-speed-wheel-tick").value = settings.wheelTickSpeed;
+          if (settings.wheelPauseSpeed) document.getElementById("param-speed-wheel-pause").value = settings.wheelPauseSpeed;
+          
+          if (settings.easing) {
+            document.getElementById("param-easing").value = settings.easing;
+            updateEasing(settings.easing);
+          }
+          if (settings.lockupVariant) {
+            document.getElementById("param-lockup").value = settings.lockupVariant;
+            updateLockup(settings.lockupVariant);
+          }
+          if (settings.reducedMotion !== undefined) {
+            document.getElementById("reduced-motion-chk").checked = settings.reducedMotion;
+            reducedMotion = settings.reducedMotion;
+            toggleReducedMotion();
+          }
+          if (settings.ratio) {
+            setRatio(settings.ratio);
+          }
+          
+          saveSettingsToLocalStorage();
+          renderWordWheel();
+          renderStoryboard();
+          updateTiming();
+          
+          currentStoryboardIndex = 0;
+          goToStep(0);
+          
+          alert("Storyboard configuration imported successfully!");
+        } catch (err) {
+          console.error(err);
+          alert("Failed to parse JSON: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // Easing SVG Curves map
+    const easingPaths = {
+      "cubic-bezier(0.25, 1, 0.5, 1)": { path: "M 5,45 C 12,12 25,5 45,5", name: "Quart Out" },
+      "cubic-bezier(0.16, 1, 0.3, 1)": { path: "M 5,45 C 8,4 12,5 45,5", name: "Expo Out" },
+      "cubic-bezier(0.22, 1, 0.36, 1)": { path: "M 5,45 C 10,8 20,5 45,5", name: "Quint Out" },
+      "ease-out": { path: "M 5,45 C 20,25 30,5 45,5", name: "SaaS Ease Out" }
+    };
+
+    // Slogans variants
+    const lockupTexts = {
+      "A": "You are Vast. Your tools should be too.",
+      "B": "Vast — the vegan assistant for everything.",
+      "C": "We are Vast — one movement, one map, one assistant."
+    };
+
+    // Frame type name mappings
+    const frameTypeNames = {
+      1: "Vast Intro",
+      2: "\"you are\" Prefix",
+      3: "\"we are\" Prefix",
+      4: "Collision Slam",
+      5: "Word Wheel",
+      6: "Final Lockup"
+    };
+
+    // Helper to safely escape strings for HTML insertion
+    function escapeHtml(string) {
+      return String(string).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // Initialize Page — slides MUST be in DOM before goToStep / runTimeline
+    document.addEventListener("DOMContentLoaded", () => {
+      loadSettingsFromLocalStorage();
+
+      // 1. Render slides first (renderWordWheel calls renderDeviceSlides internally)
+      renderWordWheel();
+      renderStoryboard(); // also calls renderDeviceSlides
+
+      const easingVal = document.getElementById("param-easing").value;
+      updateEasing(easingVal);
+
+      const lockupVal = document.getElementById("param-lockup").value;
+      updateLockup(lockupVal);
+
+      toggleReducedMotion();
+
+      if (currentRatio) {
+        setRatio(currentRatio);
+      }
+
+      updateTiming();
+      renderTransitionInspector();
+
+      // 2. Explicitly activate the starting slide before running the timeline
+      goToStep(currentStoryboardIndex);
+      runTimeline();
+    });
+
+    // Render dynamic slides inside #slides-wrapper
+    function renderDeviceSlides() {
+      const wrapper = document.getElementById("slides-wrapper");
+      if (!wrapper) return;
+      
+      wrapper.innerHTML = storyboard.map((frame, index) => {
+        let contentHtml = '';
+        
+        // Retrieve granular overrides or default to 'default'
+        const pronounAnim = frame.pronounAnim || 'default';
+        const verbAnim = frame.verbAnim || 'default';
+        const anchorAnim = frame.anchorAnim || 'default';
+        const linkerAnim = frame.linkerAnim || 'default';
+        const wheelAnim = frame.wheelAnim || 'default';
+        
+        const pronounOutro = frame.pronounOutro || 'default';
+        const verbOutro = frame.verbOutro || 'default';
+        const anchorOutro = frame.anchorOutro || 'default';
+        const linkerOutro = frame.linkerOutro || 'default';
+        const wheelOutro = frame.wheelOutro || 'default';
+        
+        // Timings (staggers)
+        const linkerDelay = frame.linkerDelay !== undefined ? frame.linkerDelay : 200;
+        const wheelDelay = frame.wheelDelay !== undefined ? frame.wheelDelay : 250;
+        
+        // Map settings into CSS classes
+        const nounClass = `intro-noun-${pronounAnim} outro-noun-${pronounOutro}`;
+        const verbClass = `intro-verb-${verbAnim} outro-verb-${verbOutro}`;
+        const anchorClass = `intro-anchor-${anchorAnim} outro-anchor-${anchorOutro}`;
+        const linkerClass = `intro-linker-${linkerAnim} outro-linker-${linkerOutro}`;
+        const wheelClass = `intro-wheel-${wheelAnim} outro-wheel-${wheelOutro}`;
+        
+        if (frame.type === 1) {
+          contentHtml = `
+            <div class="word-composition">
+              <div class="word-anchor ${anchorClass}">Vast</div>
+            </div>
+          `;
+        } else if (frame.type === 2 || frame.type === 3) {
+          contentHtml = `
+            <div class="word-composition">
+              <div class="word-prefix-wrapper">
+                <div class="word-prefix">
+                  <span class="prefix-noun ${nounClass}">
+                    <span class="noun-you">you</span>
+                    <span class="noun-we">we</span>
+                  </span>
+                  <span class="prefix-verb ${verbClass}">&nbsp;are</span>
+                </div>
+              </div>
+              <div class="word-anchor ${anchorClass}">Vast</div>
+            </div>
+          `;
+        } else if (frame.type === 4) {
+          contentHtml = `
+            <div class="word-composition">
+              <div class="word-prefix-wrapper">
+                <div class="word-prefix">
+                  <span class="prefix-noun ${nounClass}">
+                    <span class="noun-you">you</span>
+                    <span class="noun-we">we</span>
+                  </span>
+                  <span class="prefix-verb ${verbClass}">&nbsp;are</span>
+                </div>
+              </div>
+              <div class="word-anchor ${anchorClass}">Vast</div>
+            </div>
+          `;
+        } else if (frame.type === 5) {
+          const wheelWordsHtml = wheelWords.map(word => `<div class="wheel-word">${escapeHtml(word)}</div>`).join("");
+          contentHtml = `
+            <div class="word-composition">
+              <div class="word-anchor ${anchorClass}">Vast</div>
+              <div class="word-linker ${linkerClass}" style="animation-delay: ${linkerDelay}ms !important;">is</div>
+              <div class="wheel-container ${wheelClass}" style="animation-delay: ${wheelDelay}ms !important;">
+                <div class="wheel-track">
+                  ${wheelWordsHtml}
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (frame.type === 6) {
+          const currentLockupVal = document.getElementById("param-lockup") ? document.getElementById("param-lockup").value : 'A';
+          const lockupText = lockupTexts[currentLockupVal] || lockupTexts['A'];
+          contentHtml = `
+            <div class="lockup-container">
+              <div class="lockup-brand">Vast</div>
+              <div class="lockup-tagline">${escapeHtml(lockupText)}</div>
+              <button class="lockup-btn">Join waitlist</button>
+            </div>
+          `;
+        }
+        
+        return `
+          <div class="slide-item" data-index="${index}" data-type="${frame.type}" data-id="${frame.id}">
+            ${contentHtml}
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Render word wheel preview and customizer lists
+    function renderWordWheel() {
+      const customWordList = document.getElementById("custom-word-list");
+      
+      // Render sidebar word editor
+      customWordList.innerHTML = wheelWords.map((word, index) => `
+        <div class="word-item">
+          <span class="word-item-text">${escapeHtml(word)}</span>
+          <button class="word-item-delete" onclick="removeWord(${index})" title="Remove word">&times;</button>
+        </div>
+      `).join("");
+      
+      // Re-render slides to update word wheels
+      renderDeviceSlides();
+      
+      // Recalculate container width/sizing
+      adjustWheelContainerWidth();
+    }
+
+    // Render Storyboard Director UI
+    function renderStoryboard() {
+      const frameList = document.getElementById("storyboard-frame-list");
+      const stepper = document.getElementById("storyboard-stepper");
+
+      // 1. Render manual stepper buttons
+      stepper.innerHTML = storyboard.map((frame, index) => {
+        const isActive = index === currentStoryboardIndex;
+        return `<button class="step-btn ${isActive ? 'active' : ''}" onclick="manualGoTo(${index})">F${index + 1}</button>`;
+      }).join("");
+
+      // 2. Render sidebar frames list
+      frameList.innerHTML = storyboard.map((frame, index) => {
+        const isActive = index === currentStoryboardIndex;
+        const typeName = frameTypeNames[frame.type];
+        
+        return `
+          <div class="storyboard-item ${isActive ? 'active' : ''}" onclick="selectFrame(${index}, event)">
+            <div class="storyboard-item-info">
+              <span class="storyboard-item-badge">F${index + 1}</span>
+              <span class="storyboard-item-title">${escapeHtml(typeName)}</span>
+            </div>
+            <div class="storyboard-item-controls" onclick="event.stopPropagation()">
+              <button class="storyboard-btn" onclick="moveFrame(${index}, -1)" title="Move Up" ${index === 0 ? 'disabled' : ''}>↑</button>
+              <button class="storyboard-btn" onclick="moveFrame(${index}, 1)" title="Move Down" ${index === storyboard.length - 1 ? 'disabled' : ''}>↓</button>
+              <button class="storyboard-btn delete" onclick="deleteFrame(${index})" title="Delete Frame" ${storyboard.length <= 1 ? 'disabled' : ''}>&times;</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+      
+      // 3. Regenerate slides to match the storyboard configuration
+      renderDeviceSlides();
+    }
+
+    // Measure the longest word to size the wheel container dynamically, avoiding clippings
+    function adjustWheelContainerWidth() {
+      const activeSlide = document.querySelector(`.slide-item[data-index="${currentStoryboardIndex}"]`);
+      if (!activeSlide) return;
+      
+      const container = activeSlide.querySelector(".wheel-container");
+      if (!container) return;
+      
+      // Temporarily remove width constraints to get natural width
+      container.style.width = "auto";
+      container.style.maxWidth = "none";
+      
+      const wheelWordsDOM = activeSlide.querySelectorAll(".wheel-word");
+      let maxWidth = 0;
+      wheelWordsDOM.forEach(el => {
+        maxWidth = Math.max(maxWidth, el.getBoundingClientRect().width);
+      });
+      
+      // Add a buffer for italic slant
+      const finalWidth = Math.ceil(maxWidth + 12);
+      
+      // Restore appropriate styling if active frame is type 5 (Word Wheel)
+      const currentFrame = storyboard[currentStoryboardIndex];
+      if (currentFrame && currentFrame.type === 5) {
+        container.style.width = `${finalWidth}px`;
+        container.style.maxWidth = `${finalWidth}px`;
+      } else {
+        container.style.width = "0px";
+        container.style.maxWidth = "0px";
+      }
+    }
+
+    // Add custom word to the wheel
+    function addWord() {
+      const input = document.getElementById("new-word-input");
+      const word = input.value.trim();
+      if (word) {
+        if (wheelWords.includes(word)) {
+          alert("This word is already in the wheel list.");
+          return;
+        }
+        wheelWords.push(word);
+        input.value = "";
+        saveSettingsToLocalStorage();
+        renderWordWheel();
+        
+        // If the active frame is word wheel type, refresh step immediately
+        const currentFrame = storyboard[currentStoryboardIndex];
+        if (currentFrame && currentFrame.type === 5) {
+          goToStep(currentStoryboardIndex);
+        }
+      }
+    }
+
+    // Remove word from the wheel
+    function removeWord(index) {
+      if (wheelWords.length <= 1) {
+        alert("The word wheel must contain at least one word.");
+        return;
+      }
+      wheelWords.splice(index, 1);
+      saveSettingsToLocalStorage();
+      renderWordWheel();
+      
+      // If the active frame is word wheel type, refresh step immediately to reset track index
+      const currentFrame = storyboard[currentStoryboardIndex];
+      if (currentFrame && currentFrame.type === 5) {
+        goToStep(currentStoryboardIndex);
+      }
+    }
+
+    // Add new Frame to the storyboard
+    function addFrame() {
+      const select = document.getElementById("new-frame-type");
+      const type = parseInt(select.value);
+      const uniqueId = 'f_' + Math.random().toString(36).substr(2, 9);
+      
+      storyboard.push({ id: uniqueId, type: type, selectedIntro: 'default', selectedOutro: 'default' });
+      saveSettingsToLocalStorage();
+      renderStoryboard();
+      
+      // Auto-navigate and pause on the newly created frame
+      if (autoplay) {
+        togglePlay();
+      }
+      goToStep(storyboard.length - 1);
+    }
+
+    // Delete frame from the storyboard
+    function deleteFrame(index) {
+      if (storyboard.length <= 1) {
+        alert("The storyboard must contain at least one frame.");
+        return;
+      }
+      
+      storyboard.splice(index, 1);
+      
+      // Auto adjust if index is out of bounds
+      if (currentStoryboardIndex >= storyboard.length) {
+        currentStoryboardIndex = storyboard.length - 1;
+      }
+      
+      saveSettingsToLocalStorage();
+      renderStoryboard();
+      goToStep(currentStoryboardIndex);
+    }
+
+    // Move frame sequence (up/down)
+    function moveFrame(index, direction) {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= storyboard.length) return;
+      
+      // Swap items
+      const temp = storyboard[index];
+      storyboard[index] = storyboard[targetIndex];
+      storyboard[targetIndex] = temp;
+      
+      // Retain active focus
+      if (currentStoryboardIndex === index) {
+        currentStoryboardIndex = targetIndex;
+      } else if (currentStoryboardIndex === targetIndex) {
+        currentStoryboardIndex = index;
+      }
+      
+      saveSettingsToLocalStorage();
+      renderStoryboard();
+      goToStep(currentStoryboardIndex);
+    }
+
+    // Selection helper
+    function selectFrame(index, event) {
+      if (autoplay) {
+        togglePlay();
+      }
+      goToStep(index);
+    }
+
+    // Ratio Adjustment
+    function setRatio(preset) {
+      currentRatio = preset;
+      const device = document.getElementById("device");
+      device.className = `device-container ratio-${preset}`;
+      if (reducedMotion) {
+        device.classList.add("reduced-motion-active");
+      }
+      
+      // Update active btn styling
+      document.querySelectorAll(".ratio-btn").forEach(btn => btn.classList.remove("active"));
+      const btns = document.querySelectorAll(".ratio-btn");
+      if (preset === 'reels') btns[0].classList.add("active");
+      else if (preset === 'post') btns[1].classList.add("active");
+      else if (preset === 'app') btns[2].classList.add("active");
+      
+      saveSettingsToLocalStorage();
+    }
+
+    // Playback Controller
+    function togglePlay() {
+      autoplay = !autoplay;
+      const playBtn = document.getElementById("play-pause-btn");
+      if (autoplay) {
+        playBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Pause Loop`;
+        runTimeline();
+      } else {
+        playBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Play Loop`;
+        clearTimeout(timelineTimeout);
+        clearInterval(wordWheelInterval);
+      }
+    }
+
+    function restartLoop() {
+      clearTimeout(timelineTimeout);
+      clearInterval(wordWheelInterval);
+      currentStoryboardIndex = 0;
+      goToStep(0);
+      if (autoplay) {
+        runTimeline();
+      }
+    }
+
+    // High-fidelity state-specific timeline player
+    function runTimeline() {
+      clearTimeout(timelineTimeout);
+      clearInterval(wordWheelInterval);
+      
+      const introSpeed = parseInt(document.getElementById("param-speed-intro").value);
+      const collisionSpeed = parseInt(document.getElementById("param-speed-collision").value);
+      
+      function stepTimeline() {
+        if (!autoplay) return;
+        
+        const currentFrame = storyboard[currentStoryboardIndex];
+        if (!currentFrame) return;
+        
+        let delay = introSpeed * 2.5; // fallback
+        
+        if (currentFrame.type === 1) {
+          delay = introSpeed * 2.5; // elegant quiet entrance
+        } else if (currentFrame.type === 2) {
+          delay = introSpeed * 2.8; // pause to read "you are Vast"
+        } else if (currentFrame.type === 3) {
+          delay = introSpeed * 2.8; // pause to read "we are Vast"
+        } else if (currentFrame.type === 4) {
+          delay = collisionSpeed * 1.6; // quick high-impact collision window
+        } else if (currentFrame.type === 5) {
+          // Handed off to runWordWheelScroll() which will self-trigger upon finishing
+          return;
+        } else if (currentFrame.type === 6) {
+          delay = introSpeed * 7.0; // pause to read final tagline lockup
+        }
+        
+        timelineTimeout = setTimeout(() => {
+          const nextIndex = (currentStoryboardIndex + 1) % storyboard.length;
+          goToStep(nextIndex);
+          stepTimeline();
+        }, delay);
+      }
+      
+      stepTimeline();
+    }
+
+    // Manual storyboard navigation (pauses autoplay for detailed inspection)
+    function manualGoTo(index) {
+      if (autoplay) {
+        togglePlay();
+      }
+      goToStep(index);
+    }
+
+    function goToStep(index) {
+      ensureStoryboardHasFrames();
+      if (index < 0 || index >= storyboard.length) {
+        index = 0;
+      }
+      
+      const prevIndex = currentStoryboardIndex;
+      currentStoryboardIndex = index;
+      const device = document.getElementById("device");
+      
+      // Stop word wheel rotation if active
+      clearInterval(wordWheelInterval);
+      
+      const currentFrame = storyboard[index];
+      const stepType = currentFrame ? currentFrame.type : 1;
+      
+      const prevFrame = storyboard[prevIndex];
+      const prevType = prevFrame ? prevFrame.type : null;
+      
+      // Class Scrubbing: Reset all state-active, state-leaving, intro, and outro classes
+      device.className = `device-container ratio-${currentRatio}`;
+      if (reducedMotion) {
+        device.classList.add("reduced-motion-active");
+      }
+      
+      // Apply active states to device container
+      device.classList.add(`active-state-${stepType}`);
+      
+      // Target active, leaving, and other slides
+      const slides = document.querySelectorAll(".slide-item");
+      slides.forEach((slide) => {
+        const slideIndex = parseInt(slide.getAttribute("data-index"));
+        const slideFrame = storyboard[slideIndex];
+        
+        slide.classList.remove("active", "leaving");
+        slide.classList.remove(`leaving-state-4`);
+        
+        // Remove all dynamic intro/outro classes
+        if (slideFrame) {
+          const introOptions = getContextualIntros(slideFrame.type);
+          const outroOptions = getContextualOutros(slideFrame.type);
+          introOptions.forEach(opt => slide.classList.remove(opt.id));
+          outroOptions.forEach(opt => slide.classList.remove(opt.id));
+        }
+        
+        slide.classList.remove(
+          "device-intro-slide-left", "device-intro-slide-right", "device-intro-drop-down", 
+          "device-intro-rise-up", "device-intro-scale-up", "device-intro-3d-flip", "device-intro-elastic",
+          "device-intro-inline-swap", "device-intro-seamless-shift",
+          "device-outro-slide-left", "device-outro-slide-right", "device-outro-drop-down",
+          "device-outro-lift-up", "device-outro-scale-down", "device-outro-3d-flip", "device-outro-elastic",
+          "device-outro-slam-left", "device-outro-slam-reverse", "device-outro-inline-swap", "device-outro-seamless-shift"
+        );
+      });
+
+      const activeSlide = document.querySelector(`.slide-item[data-index="${index}"]`);
+      const leavingSlide = (prevIndex !== index) ? document.querySelector(`.slide-item[data-index="${prevIndex}"]`) : null;
+
+      // Stop word wheel rotation inside the active slide and set transition speeds
+      const wheelTrack = activeSlide ? activeSlide.querySelector(".wheel-track") : null;
+      if (wheelTrack) {
+        if (reducedMotion) {
+          wheelTrack.style.opacity = '1';
+        } else {
+          const rootStyles = getComputedStyle(document.documentElement);
+          const easing = rootStyles.getPropertyValue('--easing-curve');
+          const enterSpeed = rootStyles.getPropertyValue('--duration-enter');
+          wheelTrack.style.transition = `transform ${enterSpeed} ${easing}`;
+        }
+      }
+
+      // 1. Prepare and apply classes to Leaving Slide
+      if (leavingSlide && prevFrame) {
+        leavingSlide.classList.add("leaving");
+        
+        // Force clean fade out if transitioning to Type 1 (Intro) or Type 6 (Tagline Lockup)
+        let selectedOutro = prevFrame.selectedOutro || 'default';
+        if (stepType === 1 || stepType === 6) {
+          selectedOutro = 'default';
+        }
+        
+        if (selectedOutro !== 'default') {
+          leavingSlide.classList.add(selectedOutro);
+        }
+        leavingSlide.classList.add(`leaving-state-${prevFrame.type}`);
+      }
+
+      const selectedIntro = currentFrame ? (currentFrame.selectedIntro || 'default') : 'default';
+
+      // 2. Prepare and apply classes to Active Slide
+      if (activeSlide) {
+        activeSlide.classList.add("active");
+        if (selectedIntro !== 'default') {
+          activeSlide.classList.add(selectedIntro);
+        }
+      }
+
+      // 3. SINGLE parent reflow call to reliably kick off all slide keyframes and transitions simultaneously without layout thrashing
+      device.offsetHeight;
+
+      // Dynamically calculate prefix wrapper width inside the active slide to prevent clipping & overlap
+      const prefixWrapper = activeSlide ? activeSlide.querySelector(".word-prefix-wrapper") : null;
+      const wordPrefix = activeSlide ? activeSlide.querySelector(".word-prefix") : null;
+      
+      if (prefixWrapper && wordPrefix && (stepType === 2 || stepType === 3)) {
+        const isSwap = (prevType === 2 && stepType === 3) || (prevType === 3 && stepType === 2);
+        prefixWrapper.style.width = 'auto';
+        
+        // Use getBoundingClientRect().width to get fractional precision layout width, 
+        // ignoring translated absolute pronoun elements that cause scrollWidth layout shifts.
+        const measuredWidth = wordPrefix.getBoundingClientRect().width;
+        
+        if (isSwap) {
+          // Find the previous active prefix wrapper to smoothly transition width without jumping
+          const prevActiveSlide = document.querySelector(`.slide-item[data-index="${prevIndex}"]`);
+          const prevPrefixWrapper = prevActiveSlide ? prevActiveSlide.querySelector(".word-prefix-wrapper") : null;
+          const startWidth = prevPrefixWrapper ? prevPrefixWrapper.getBoundingClientRect().width : 0;
+          
+          prefixWrapper.style.width = startWidth + 'px';
+          prefixWrapper.offsetHeight; // Force reflow
+          prefixWrapper.style.width = (measuredWidth + 4) + 'px';
+        } else {
+          // Standard expand from 0px
+          prefixWrapper.style.width = '0px';
+          prefixWrapper.offsetHeight;
+          prefixWrapper.style.width = (measuredWidth + 4) + 'px';
+        }
+      }
+
+      // Telemetry update
+      document.getElementById("telemetry-frame").innerText = `Step ${index + 1}: ${frameTypeNames[stepType]}`;
+      document.getElementById("telemetry-intro").innerText = selectedIntro;
+      document.getElementById("telemetry-outro").innerText = currentFrame ? (currentFrame.selectedOutro || 'default') : 'default';
+
+      // Update highlights in-place without triggering layout thrashing
+      document.querySelectorAll(".storyboard-item").forEach((item, idx) => {
+        if (idx === index) {
+          item.classList.add("active");
+          item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else {
+          item.classList.remove("active");
+        }
+      });
+      document.querySelectorAll(".step-btn").forEach((btn, idx) => {
+        if (idx === index) {
+          btn.classList.add("active");
+        } else {
+          btn.classList.remove("active");
+        }
+      });
+
+      // Update the Smart Transition Director UI
+      renderTransitionInspector();
+
+      // Special state actions
+      if (stepType === 5) {
+        adjustWheelContainerWidth();
+        runWordWheelScroll();
+      } else {
+        if (wheelTrack) {
+          if (reducedMotion) {
+            wheelTrack.style.opacity = '1';
+          } else {
+            wheelTrack.style.transform = 'translateY(0)';
+          }
+        }
+        adjustWheelContainerWidth();
+      }
+    }
+
+    // Word wheel spinner algorithm (energetic bouncy rolodex feel)
+    function runWordWheelScroll() {
+      const activeSlide = document.querySelector(`.slide-item[data-index="${currentStoryboardIndex}"]`);
+      if (!activeSlide) return;
+      
+      const wheelTrack = activeSlide.querySelector(".wheel-track");
+      if (!wheelTrack) return;
+      
+      let activeWordIndex = 0;
+      const totalWords = wheelWords.length;
+      
+      clearInterval(wordWheelInterval);
+      clearTimeout(timelineTimeout);
+
+      const tickDuration = parseInt(document.getElementById("param-speed-wheel-tick").value);
+      const pauseDuration = parseInt(document.getElementById("param-speed-wheel-pause").value);
+      
+      // Dynamically inherit current selected easing curve for organic continuity
+      const selectedEasing = document.getElementById("param-easing").value;
+      wheelTrack.style.transition = `transform ${tickDuration * 0.8}ms ${selectedEasing}`;
+
+      // Reset track placement
+      if (reducedMotion) {
+        wheelTrack.style.opacity = '1';
+      } else {
+        wheelTrack.style.transform = 'translateY(0)';
+      }
+
+      wordWheelInterval = setInterval(() => {
+        activeWordIndex++;
+        
+        if (activeWordIndex < totalWords) {
+          if (reducedMotion) {
+            // Crossfade
+            wheelTrack.style.opacity = '0';
+            setTimeout(() => {
+              const firstWord = activeSlide.querySelector('.wheel-word');
+              const wordHeight = firstWord ? firstWord.offsetHeight : 30;
+              wheelTrack.style.transform = `translateY(-${activeWordIndex * wordHeight}px)`;
+              wheelTrack.style.opacity = '1';
+            }, 100);
+          } else {
+            // Dynamic slide
+            const firstWord = activeSlide.querySelector('.wheel-word');
+            const wordHeight = firstWord ? firstWord.offsetHeight : 30;
+            wheelTrack.style.transform = `translateY(-${activeWordIndex * wordHeight}px)`;
+          }
+        } else {
+          // Finished cycling, we are on the last word!
+          clearInterval(wordWheelInterval);
+          
+          // Pause on final word to let user read, then gracefully transition to next index
+          timelineTimeout = setTimeout(() => {
+            if (autoplay) {
+              const nextIndex = (currentStoryboardIndex + 1) % storyboard.length;
+              goToStep(nextIndex);
+              runTimeline();
+            }
+          }, pauseDuration);
+        }
+      }, tickDuration);
+    }
+
+    // Update Timing variables from sliders
+    function updateTiming() {
+      const introSpeed = parseInt(document.getElementById("param-speed-intro").value);
+      const collisionSpeed = parseInt(document.getElementById("param-speed-collision").value);
+      const wheelTick = parseInt(document.getElementById("param-speed-wheel-tick").value);
+      const wheelPause = parseInt(document.getElementById("param-speed-wheel-pause").value);
+      
+      document.getElementById("val-speed-intro").innerText = `${introSpeed}ms`;
+      document.getElementById("val-speed-collision").innerText = `${collisionSpeed}ms`;
+      document.getElementById("val-speed-wheel-tick").innerText = `${wheelTick}ms`;
+      document.getElementById("val-speed-wheel-pause").innerText = `${wheelPause}ms`;
+      
+      document.documentElement.style.setProperty('--duration-enter', `${introSpeed}ms`);
+      document.documentElement.style.setProperty('--duration-exit', `${collisionSpeed}ms`);
+      
+      document.getElementById("telemetry-enter").innerText = `${introSpeed}ms`;
+      document.getElementById("telemetry-exit").innerText = `${collisionSpeed}ms`;
+      document.getElementById("telemetry-wheel-tick").innerText = `${wheelTick}ms`;
+      document.getElementById("telemetry-wheel-pause").innerText = `${wheelPause}ms`;
+      
+      if (autoplay) {
+        runTimeline();
+      }
+    }
+
+    // Easing custom curve updater
+    function updateEasing(val) {
+      document.documentElement.style.setProperty('--easing-curve', val);
+      
+      const details = easingPaths[val];
+      document.getElementById("easing-curve-path").setAttribute("d", details.path);
+      document.getElementById("easing-lbl").innerText = details.name;
+      document.getElementById("easing-css").innerText = val;
+      
+      document.getElementById("telemetry-curve").innerText = details.name;
+      
+      saveSettingsToLocalStorage();
+    }
+
+    // Reduced Motion switcher
+    function toggleReducedMotion() {
+      reducedMotion = document.getElementById("reduced-motion-chk").checked;
+      const device = document.getElementById("device");
+      
+      if (reducedMotion) {
+        device.classList.add("reduced-motion-active");
+        document.getElementById("telemetry-a11y").innerText = "♿ Crossfade Only";
+        document.getElementById("telemetry-a11y").style.color = "#a855f7";
+      } else {
+        device.classList.remove("reduced-motion-active");
+        document.getElementById("telemetry-a11y").innerText = "Standard Motion";
+        document.getElementById("telemetry-a11y").style.color = "";
+      }
+      
+      saveSettingsToLocalStorage();
+      
+      // Refresh current step behaviors
+      goToStep(currentStoryboardIndex);
+    }
+
+    // Lockup Slogan variant picker
+    function updateLockup(variant) {
+      document.getElementById("tagline-text").innerText = lockupTexts[variant];
+      saveSettingsToLocalStorage();
+    }
+
+    // Smart Context-Aware Transitions Engine
+    function getContextualIntros(type) {
+      if (type === 1) {
+        return [
+          { id: 'default', name: 'Default Cinematic', desc: 'Central settling with standard ease transitions' },
+          { id: 'device-intro-drop-down', name: 'Vertical Drop-In', desc: 'Anchor bounces down from top bounds' },
+          { id: 'device-intro-scale-up', name: 'Scale Zoom Entrance', desc: 'Sleek soft scale expansion' }
+        ];
+      } else if (type === 2 || type === 3) {
+        return [
+          { id: 'default', name: 'Default Push-In', desc: 'Standard side reveal animation' },
+          { id: 'device-intro-seamless-shift', name: 'Seamless Reveal', desc: 'Renders frame fully visible instantly for seamless word push' },
+          { id: 'device-intro-inline-swap', name: 'Stationary (Word Overrides)', desc: 'Frame stays stationary; animate words individually via dropdowns below' },
+          { id: 'device-intro-elastic', name: 'Elastic Spring Pop', desc: 'Organic spring rebound reveal' },
+          { id: 'device-intro-3d-flip', name: '3D Flip Expand', desc: 'Perspective flip-in from depth' }
+        ];
+      } else if (type === 4) {
+        return [
+          { id: 'default', name: 'Slam Left Prep', desc: 'Prepare left side of frame container' },
+          { id: 'device-intro-slide-right', name: 'Slam Reverse Prep', desc: 'Prepare right side of frame container' },
+          { id: 'device-intro-scale-up', name: 'Impact Focus Scale', desc: 'Preparation scaling zoom' }
+        ];
+      } else if (type === 5) {
+        return [
+          { id: 'default', name: 'Linear Drop Reveal', desc: 'Word list drops into frame' },
+          { id: 'device-intro-seamless-shift', name: 'Seamless Reveal', desc: 'Reveals linker and wheel sequentially after shift' },
+          { id: 'device-intro-3d-flip', name: '3D Rolodex Flip', desc: 'Wheel pivots open on local axis' },
+          { id: 'device-intro-elastic', name: 'Spring Elastic Drop', desc: 'Wheel drops with inertial spring' }
+        ];
+      } else if (type === 6) {
+        return [
+          { id: 'default', name: 'Sleek Scale Expand', desc: 'Lockup expands out from center' },
+          { id: 'device-intro-rise-up', name: 'Elegant Elevate', desc: 'Rises smoothly from screen floor' },
+          { id: 'device-intro-3d-flip', name: '3D Perspective Flip', desc: 'Lockup flips in from screen depth' }
+        ];
+      }
+      return [
+        { id: 'default', name: 'Default Intro', desc: 'Standard entry animation' }
+      ];
+    }
+
+    function getContextualOutros(type) {
+      if (type === 1) {
+        return [
+          { id: 'default', name: 'Standard Exit', desc: 'Calm fade exit dynamics' },
+          { id: 'device-outro-seamless-shift', name: 'Seamless Shift', desc: 'Keeps frame static and visible while hiding anchor instantly' },
+          { id: 'device-outro-slide-left', name: 'Slide Out Left', desc: 'Anchor leaves towards left edge' },
+          { id: 'device-outro-scale-down', name: 'Scale Collapse', desc: 'Soft scale shrinking collapse' }
+        ];
+      } else if (type === 2 || type === 3) {
+        return [
+          { id: 'default', name: 'Standard Retreat', desc: 'Calm leftward slide collapse' },
+          { id: 'device-outro-inline-swap', name: 'Stationary (Word Overrides)', desc: 'Frame stays stationary; animate words individually via dropdowns below' },
+          { id: 'device-outro-seamless-shift', name: 'Seamless Shift', desc: 'Seamlessly shift Vast leftward (to Type 5)' },
+          { id: 'device-outro-slide-right', name: 'Slide Out Right', desc: 'Retreat towards the right edge' },
+          { id: 'device-outro-lift-up', name: 'Melt Upwards', desc: 'Fades out while lifting upwards' }
+        ];
+      } else if (type === 4) {
+        return [
+          { id: 'device-outro-slam-left', name: 'Slam Left Outro', desc: 'Prefix thrown left, Vast slams left' },
+          { id: 'device-outro-slam-reverse', name: 'Slam Reverse Outro', desc: 'Vast pushes right, throwing prefix right' },
+          { id: 'device-outro-scale-down', name: 'Impact Shock Collapse', desc: 'Sudden high-speed collapse' }
+        ];
+      } else if (type === 5) {
+        return [
+          { id: 'default', name: 'Linear Drop Retreat', desc: 'Wheel drops out of view' },
+          { id: 'device-outro-lift-up', name: 'Lift Retreat', desc: 'Wheel rises out of view' },
+          { id: 'device-outro-scale-down', name: 'Scale Shrink Exit', desc: 'Fades and scales down to zero' }
+        ];
+      } else if (type === 6) {
+        return [
+          { id: 'default', name: 'Scale Fade Retreat', desc: 'Standard lockup exit transition' },
+          { id: 'device-outro-slide-left', name: 'Slide Out Left', desc: 'Exits towards left edge' },
+          { id: 'device-outro-3d-flip', name: '3D Fall Away', desc: 'Lockup pivots away into distance' }
+        ];
+      }
+      return [
+        { id: 'default', name: 'Default Outro', desc: 'Standard exit animation' }
+      ];
+    }
+
+    function renderTransitionInspector() {
+      const panel = document.getElementById("transition-inspector-panel");
+      if (!panel) return;
+      
+      const index = currentStoryboardIndex;
+      const currentFrame = storyboard[index];
+      if (!currentFrame) {
+        panel.innerHTML = `<div style="font-size: 0.75rem; color: var(--text-studio-secondary); font-style: italic;">No active frame selection.</div>`;
+        return;
+      }
+      
+      const prevIndex = index === 0 ? storyboard.length - 1 : index - 1;
+      const prevFrame = storyboard[prevIndex];
+      const prevType = prevFrame ? prevFrame.type : null;
+      const currentType = currentFrame.type;
+      
+      const prevName = frameTypeNames[prevType] || "Start";
+      const currentName = frameTypeNames[currentType];
+      
+      const introOptions = getContextualIntros(currentType);
+      const outroOptions = getContextualOutros(currentType);
+      const selectedIntro = currentFrame.selectedIntro || 'default';
+      const selectedOutro = currentFrame.selectedOutro || 'default';
+
+      // Read granular properties
+      const pronounAnim = currentFrame.pronounAnim || 'default';
+      const verbAnim = currentFrame.verbAnim || 'default';
+      const anchorAnim = currentFrame.anchorAnim || 'default';
+      const linkerAnim = currentFrame.linkerAnim || 'default';
+      const wheelAnim = currentFrame.wheelAnim || 'default';
+      
+      const pronounOutro = currentFrame.pronounOutro || 'default';
+      const verbOutro = currentFrame.verbOutro || 'default';
+      const anchorOutro = currentFrame.anchorOutro || 'default';
+      const linkerOutro = currentFrame.linkerOutro || 'default';
+      const wheelOutro = currentFrame.wheelOutro || 'default';
+
+      const linkerDelay = currentFrame.linkerDelay !== undefined ? currentFrame.linkerDelay : 200;
+      const wheelDelay = currentFrame.wheelDelay !== undefined ? currentFrame.wheelDelay : 250;
+
+      // Construct granular settings panel depending on type
+      let granularHtml = '';
+      if (currentType === 2 || currentType === 3) {
+        granularHtml = `
+          <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <!-- Entrance Overrides (Active) -->
+            <div style="border-left: 2px solid #10b981; padding-left: 0.6rem; display: flex; flex-direction: column; gap: 0.6rem;">
+              <div style="font-size: 0.68rem; font-weight: 700; color: #10b981; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.15rem;">Entrance Dynamics (Intro Channel)</div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Pronoun ("you"/"we")</label>
+                <select onchange="updateGranularSetting('pronounAnim', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${pronounAnim === 'default' ? 'selected' : ''}>Default (Slide-in)</option>
+                  <option value="roll-up" ${pronounAnim === 'roll-up' ? 'selected' : ''}>Roll Up / Down</option>
+                  <option value="slide" ${pronounAnim === 'slide' ? 'selected' : ''}>Horizontal Slide</option>
+                  <option value="fade" ${pronounAnim === 'fade' ? 'selected' : ''}>Gentle Fade</option>
+                  <option value="static" ${pronounAnim === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Verb ("are")</label>
+                <select onchange="updateGranularSetting('verbAnim', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${verbAnim === 'default' ? 'selected' : ''}>Default (Push)</option>
+                  <option value="slide" ${verbAnim === 'slide' ? 'selected' : ''}>Slide</option>
+                  <option value="fade" ${verbAnim === 'fade' ? 'selected' : ''}>Gentle Fade</option>
+                  <option value="static" ${verbAnim === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Anchor ("Vast")</label>
+                <select onchange="updateGranularSetting('anchorAnim', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${anchorAnim === 'default' ? 'selected' : ''}>Default (Slide)</option>
+                  <option value="slide-center" ${anchorAnim === 'slide-center' ? 'selected' : ''}>Slide to Center</option>
+                  <option value="slide-seamless" ${anchorAnim === 'slide-seamless' ? 'selected' : ''}>Seamless Left Shift (Slide)</option>
+                  <option value="fade" ${anchorAnim === 'fade' ? 'selected' : ''}>Gentle Fade</option>
+                  <option value="static" ${anchorAnim === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Exit Overrides (Leaving) -->
+            <div style="border-left: 2px solid #ef4444; padding-left: 0.6rem; display: flex; flex-direction: column; gap: 0.6rem;">
+              <div style="font-size: 0.68rem; font-weight: 700; color: #ef4444; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.15rem;">Exit Dynamics (Outro Channel)</div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Pronoun ("you"/"we")</label>
+                <select onchange="updateGranularSetting('pronounOutro', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${pronounOutro === 'default' ? 'selected' : ''}>Default (Slide-out)</option>
+                  <option value="roll-up" ${pronounOutro === 'roll-up' ? 'selected' : ''}>Roll Up / Down</option>
+                  <option value="slide" ${pronounOutro === 'slide' ? 'selected' : ''}>Horizontal Slide</option>
+                  <option value="fade" ${pronounOutro === 'fade' ? 'selected' : ''}>Gentle Fade</option>
+                  <option value="static" ${pronounOutro === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Verb ("are")</label>
+                <select onchange="updateGranularSetting('verbOutro', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${verbOutro === 'default' ? 'selected' : ''}>Default (Push)</option>
+                  <option value="slide" ${verbOutro === 'slide' ? 'selected' : ''}>Slide</option>
+                  <option value="fade" ${verbOutro === 'fade' ? 'selected' : ''}>Gentle Fade</option>
+                  <option value="static" ${verbOutro === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Anchor ("Vast")</label>
+                <select onchange="updateGranularSetting('anchorOutro', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${anchorOutro === 'default' ? 'selected' : ''}>Default (Slide)</option>
+                  <option value="slide-center" ${anchorOutro === 'slide-center' ? 'selected' : ''}>Slide to Center</option>
+                  <option value="slide-seamless" ${anchorOutro === 'slide-seamless' ? 'selected' : ''}>Seamless Left Shift (Slide)</option>
+                  <option value="fade" ${anchorOutro === 'fade' ? 'selected' : ''}>Gentle Fade</option>
+                  <option value="static" ${anchorOutro === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (currentType === 5) {
+        granularHtml = `
+          <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <!-- Entrance Overrides (Active) -->
+            <div style="border-left: 2px solid #10b981; padding-left: 0.6rem; display: flex; flex-direction: column; gap: 0.6rem;">
+              <div style="font-size: 0.68rem; font-weight: 700; color: #10b981; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.15rem;">Entrance Dynamics (Intro Channel)</div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Anchor ("Vast")</label>
+                <select onchange="updateGranularSetting('anchorAnim', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${anchorAnim === 'default' ? 'selected' : ''}>Default (Slide)</option>
+                  <option value="slide-center" ${anchorAnim === 'slide-center' ? 'selected' : ''}>Slide Left-of-Center</option>
+                  <option value="slide-seamless" ${anchorAnim === 'slide-seamless' ? 'selected' : ''}>Seamless Left Shift (Slide)</option>
+                  <option value="fade" ${anchorAnim === 'fade' ? 'selected' : ''}>Gentle Fade</option>
+                  <option value="static" ${anchorAnim === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Linker ("is")</label>
+                <select onchange="updateGranularSetting('linkerAnim', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${linkerAnim === 'default' ? 'selected' : ''}>Default (Roll Up)</option>
+                  <option value="roll-up" ${linkerAnim === 'roll-up' ? 'selected' : ''}>Roll Up</option>
+                  <option value="fade" ${linkerAnim === 'fade' ? 'selected' : ''}>Gentle Fade</option>
+                  <option value="static" ${linkerAnim === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Word Wheel ("[wheel]")</label>
+                <select onchange="updateGranularSetting('wheelAnim', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${wheelAnim === 'default' ? 'selected' : ''}>Default (Expand)</option>
+                  <option value="expand" ${wheelAnim === 'expand' ? 'selected' : ''}>Expand / Grow</option>
+                  <option value="fade-zoom" ${wheelAnim === 'fade-zoom' ? 'selected' : ''}>Fade Zoom</option>
+                  <option value="static" ${wheelAnim === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Exit Overrides (Leaving) -->
+            <div style="border-left: 2px solid #ef4444; padding-left: 0.6rem; display: flex; flex-direction: column; gap: 0.6rem;">
+              <div style="font-size: 0.68rem; font-weight: 700; color: #ef4444; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.15rem;">Exit Dynamics (Outro Channel)</div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Anchor ("Vast")</label>
+                <select onchange="updateGranularSetting('anchorOutro', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${anchorOutro === 'default' ? 'selected' : ''}>Default (Slide)</option>
+                  <option value="slide-center" ${anchorOutro === 'slide-center' ? 'selected' : ''}>Slide Left-of-Center</option>
+                  <option value="slide-seamless" ${anchorOutro === 'slide-seamless' ? 'selected' : ''}>Seamless Left Shift (Slide)</option>
+                  <option value="fade" ${anchorOutro === 'fade' ? 'selected' : ''}>Gentle Fade</option>
+                  <option value="static" ${anchorOutro === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Linker ("is")</label>
+                <select onchange="updateGranularSetting('linkerOutro', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${linkerOutro === 'default' ? 'selected' : ''}>Default (Roll Up)</option>
+                  <option value="roll-up" ${linkerOutro === 'roll-up' ? 'selected' : ''}>Roll Up</option>
+                  <option value="fade" ${linkerOutro === 'fade' ? 'selected' : ''}>Gentle Fade</option>
+                  <option value="static" ${linkerOutro === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Word Wheel ("[wheel]")</label>
+                <select onchange="updateGranularSetting('wheelOutro', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${wheelOutro === 'default' ? 'selected' : ''}>Default (Expand)</option>
+                  <option value="expand" ${wheelOutro === 'expand' ? 'selected' : ''}>Expand / Grow</option>
+                  <option value="fade-zoom" ${wheelOutro === 'fade-zoom' ? 'selected' : ''}>Fade Zoom</option>
+                  <option value="static" ${wheelOutro === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+            </div>
+            
+            <!-- Stagger Delays -->
+            <div style="border-top: 1px solid rgba(255,255,255,0.05); padding-top: 0.6rem; display: flex; flex-direction: column; gap: 0.6rem;">
+              <div class="control-row" style="gap: 0.25rem;">
+                <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--text-studio-secondary); font-weight: 600;">
+                  <span style="text-transform: uppercase; letter-spacing: 0.05em;">Linker ("is") Delay</span>
+                  <span id="linker-delay-badge" style="font-family: monospace; color: var(--accent-studio); font-weight: 700;">${linkerDelay}ms</span>
+                </div>
+                <input type="range" min="0" max="1000" step="50" value="${linkerDelay}" 
+                  oninput="updateDelayRealtime(this.value, 'linker')" 
+                  onchange="updateGranularSetting('linkerDelay', parseInt(this.value))"
+                  style="width: 100%; accent-color: var(--accent-studio); cursor: pointer;">
+              </div>
+              
+              <div class="control-row" style="gap: 0.25rem;">
+                <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--text-studio-secondary); font-weight: 600;">
+                  <span style="text-transform: uppercase; letter-spacing: 0.05em;">Wheel Delay</span>
+                  <span id="wheel-delay-badge" style="font-family: monospace; color: var(--accent-studio); font-weight: 700;">${wheelDelay}ms</span>
+                </div>
+                <input type="range" min="0" max="1000" step="50" value="${wheelDelay}" 
+                  oninput="updateDelayRealtime(this.value, 'wheel')" 
+                  onchange="updateGranularSetting('wheelDelay', parseInt(this.value))"
+                  style="width: 100%; accent-color: var(--accent-studio); cursor: pointer;">
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (currentType === 1 || currentType === 4) {
+        granularHtml = `
+          <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <!-- Entrance Overrides (Active) -->
+            <div style="border-left: 2px solid #10b981; padding-left: 0.6rem; display: flex; flex-direction: column; gap: 0.6rem;">
+              <div style="font-size: 0.68rem; font-weight: 700; color: #10b981; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.15rem;">Entrance Dynamics (Intro Channel)</div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Anchor ("Vast")</label>
+                <select onchange="updateGranularSetting('anchorAnim', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${anchorAnim === 'default' ? 'selected' : ''}>Default (Slide)</option>
+                  <option value="slide-center" ${anchorAnim === 'slide-center' ? 'selected' : ''}>Slide to Center</option>
+                  <option value="slide-seamless" ${anchorAnim === 'slide-seamless' ? 'selected' : ''}>Seamless Left Shift (Slide)</option>
+                  <option value="fade" ${anchorAnim === 'fade' ? 'selected' : ''}>Gentle Fade</option>
+                  <option value="static" ${anchorAnim === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Exit Overrides (Leaving) -->
+            <div style="border-left: 2px solid #ef4444; padding-left: 0.6rem; display: flex; flex-direction: column; gap: 0.6rem;">
+              <div style="font-size: 0.68rem; font-weight: 700; color: #ef4444; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.15rem;">Exit Dynamics (Outro Channel)</div>
+              <div class="control-row" style="gap: 0.25rem;">
+                <label style="font-size: 0.65rem; color: var(--text-studio-secondary); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">Anchor ("Vast")</label>
+                <select onchange="updateGranularSetting('anchorOutro', this.value)" style="width: 100%; padding: 0.4rem 0.5rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08); background: #131520; color: #fff; font-size: 0.75rem;">
+                  <option value="default" ${anchorOutro === 'default' ? 'selected' : ''}>Default (Slide)</option>
+                  <option value="slide-center" ${anchorOutro === 'slide-center' ? 'selected' : ''}>Slide to Center</option>
+                  <option value="slide-seamless" ${anchorOutro === 'slide-seamless' ? 'selected' : ''}>Seamless Left Shift (Slide)</option>
+                  <option value="fade" ${anchorOutro === 'fade' ? 'selected' : ''}>Gentle Fade</option>
+                  <option value="static" ${anchorOutro === 'static' ? 'selected' : ''}>100% Stationary (Static)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        granularHtml = `<div style="font-size: 0.75rem; color: var(--text-studio-secondary); font-style: italic;">No granular overrides available for this frame type.</div>`;
+      }
+      
+      panel.innerHTML = `
+        <div style="font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--accent-studio); margin-bottom: 0.5rem; letter-spacing: 0.05em;">
+          Flow: ${escapeHtml(prevName)} ➡️ ${escapeHtml(currentName)}
+        </div>
+        <div style="font-size: 0.75rem; color: var(--text-studio-secondary); margin-bottom: 1rem; line-height: 1.35;">
+          Pro-grade dual-channel physics. Customize the entrance and exit dynamics independently:
+        </div>
+        
+        <!-- ENTRANCE DYNAMICS (INTRO) -->
+        <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #10b981; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
+          <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 6px #10b981;"></span>
+          Entrance Dynamics (Intro)
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1.25rem;">
+          ${introOptions.map(opt => {
+            const isActive = opt.id === selectedIntro;
+            return `
+              <div class="transition-pill-option ${isActive ? 'active' : ''}" onclick="setStepIntro('${opt.id}')" style="border-left: 3px solid ${isActive ? 'var(--accent-studio)' : 'rgba(16, 185, 129, 0.3)'};">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span class="transition-pill-title">${escapeHtml(opt.name)}</span>
+                  ${isActive ? '<span class="transition-pill-active-dot" style="background: #10b981; box-shadow: 0 0 8px #10b981;"></span>' : ''}
+                </div>
+                <div class="transition-pill-desc">${escapeHtml(opt.desc)}</div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+        
+        <!-- EXIT DYNAMICS (OUTRO) -->
+        <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #ef4444; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
+          <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 6px #ef4444;"></span>
+          Exit Dynamics (Outro)
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1.5rem;">
+          ${outroOptions.map(opt => {
+            const isActive = opt.id === selectedOutro;
+            return `
+              <div class="transition-pill-option ${isActive ? 'active' : ''}" onclick="setStepOutro('${opt.id}')" style="border-left: 3px solid ${isActive ? 'var(--accent-studio)' : 'rgba(239, 68, 68, 0.3)'};">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <span class="transition-pill-title">${escapeHtml(opt.name)}</span>
+                  ${isActive ? '<span class="transition-pill-active-dot" style="background: #ef4444; box-shadow: 0 0 8px #ef4444;"></span>' : ''}
+                </div>
+                <div class="transition-pill-desc">${escapeHtml(opt.desc)}</div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+
+        <!-- GRANULAR WORD OVERRIDES -->
+        <div style="margin-top: 1.5rem; border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 1.25rem;">
+          <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--accent-studio); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.8;"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            Granular Word Overrides
+          </div>
+          <div style="font-size: 0.7rem; color: var(--text-studio-secondary); margin-bottom: 0.75rem; line-height: 1.35;">
+            Tweak word-level animations individually to override high-level transitions:
+          </div>
+          ${granularHtml}
+        </div>
+      `;
+    }
+
+    let outroPreviewTimeout = null;
+
+    function setStepIntro(introId) {
+      const index = currentStoryboardIndex;
+      if (storyboard[index]) {
+        storyboard[index].selectedIntro = introId;
+        
+        // Smart presets mapping
+        if (introId === 'device-intro-inline-swap') {
+          if (!storyboard[index].pronounAnim || storyboard[index].pronounAnim === 'default') {
+            storyboard[index].pronounAnim = 'roll-up';
+          }
+          if (!storyboard[index].verbAnim || storyboard[index].verbAnim === 'default') {
+            storyboard[index].verbAnim = 'static';
+          }
+          if (!storyboard[index].anchorAnim || storyboard[index].anchorAnim === 'default') {
+            storyboard[index].anchorAnim = 'static';
+          }
+        } else if (introId === 'device-intro-seamless-shift') {
+          if (!storyboard[index].anchorAnim || storyboard[index].anchorAnim === 'default') {
+            storyboard[index].anchorAnim = 'slide-seamless';
+          }
+          if (!storyboard[index].linkerAnim || storyboard[index].linkerAnim === 'default') {
+            storyboard[index].linkerAnim = 'roll-up';
+          }
+          if (!storyboard[index].wheelAnim || storyboard[index].wheelAnim === 'default') {
+            storyboard[index].wheelAnim = 'expand';
+          }
+          if (storyboard[index].linkerDelay === undefined) {
+            storyboard[index].linkerDelay = 200;
+          }
+          if (storyboard[index].wheelDelay === undefined) {
+            storyboard[index].wheelDelay = 250;
+          }
+        } else if (introId === 'default') {
+          if (storyboard[index].type === 2 || storyboard[index].type === 3) {
+            storyboard[index].pronounAnim = 'default';
+            storyboard[index].verbAnim = 'default';
+            storyboard[index].anchorAnim = 'default';
+          } else if (storyboard[index].type === 5) {
+            storyboard[index].anchorAnim = 'default';
+            storyboard[index].linkerAnim = 'default';
+            storyboard[index].wheelAnim = 'default';
+            storyboard[index].linkerDelay = 200;
+            storyboard[index].wheelDelay = 250;
+          } else if (storyboard[index].type === 1 || storyboard[index].type === 4) {
+            storyboard[index].anchorAnim = 'default';
+          }
+        }
+        
+        saveSettingsToLocalStorage();
+        renderTransitionInspector();
+        
+        if (autoplay) {
+          togglePlay();
+        }
+        
+        // Force fully resetting slide element classes to play entrance keyframes fresh
+        const activeSlide = document.querySelector(`.slide-item[data-index="${index}"]`);
+        if (activeSlide) {
+          activeSlide.className = "slide-item";
+          activeSlide.offsetHeight; // force reflow
+        }
+        
+        goToStep(index);
+      }
+    }
+
+    function setStepOutro(outroId) {
+      const index = currentStoryboardIndex;
+      if (storyboard[index]) {
+        storyboard[index].selectedOutro = outroId;
+        
+        // Smart presets mapping
+        if (outroId === 'device-outro-inline-swap') {
+          if (!storyboard[index].pronounOutro || storyboard[index].pronounOutro === 'default') {
+            storyboard[index].pronounOutro = 'roll-up';
+          }
+          if (!storyboard[index].verbOutro || storyboard[index].verbOutro === 'default') {
+            storyboard[index].verbOutro = 'static';
+          }
+          if (!storyboard[index].anchorOutro || storyboard[index].anchorOutro === 'default') {
+            storyboard[index].anchorOutro = 'static';
+          }
+        } else if (outroId === 'device-outro-seamless-shift') {
+          if (!storyboard[index].anchorOutro || storyboard[index].anchorOutro === 'default') {
+            storyboard[index].anchorOutro = 'slide-seamless';
+          }
+          if (!storyboard[index].pronounOutro || storyboard[index].pronounOutro === 'default') {
+            storyboard[index].pronounOutro = 'roll-up';
+          }
+          if (!storyboard[index].verbOutro || storyboard[index].verbOutro === 'default') {
+            storyboard[index].verbOutro = 'fade';
+          }
+          if (!storyboard[index].linkerOutro || storyboard[index].linkerOutro === 'default') {
+            storyboard[index].linkerOutro = 'default';
+          }
+          if (!storyboard[index].wheelOutro || storyboard[index].wheelOutro === 'default') {
+            storyboard[index].wheelOutro = 'default';
+          }
+        } else if (outroId === 'default') {
+          if (storyboard[index].type === 2 || storyboard[index].type === 3) {
+            storyboard[index].pronounOutro = 'default';
+            storyboard[index].verbOutro = 'default';
+            storyboard[index].anchorOutro = 'default';
+          } else if (storyboard[index].type === 5) {
+            storyboard[index].anchorOutro = 'default';
+            storyboard[index].linkerOutro = 'default';
+            storyboard[index].wheelOutro = 'default';
+          } else if (storyboard[index].type === 1 || storyboard[index].type === 4) {
+            storyboard[index].anchorOutro = 'default';
+          }
+        }
+        
+        saveSettingsToLocalStorage();
+        renderTransitionInspector();
+        
+        if (autoplay) {
+          togglePlay();
+        }
+        
+        if (outroPreviewTimeout) clearTimeout(outroPreviewTimeout);
+        
+        const activeSlide = document.querySelector(`.slide-item[data-index="${index}"]`);
+        if (activeSlide) {
+          // Remove active classes
+          activeSlide.classList.remove("active");
+          
+          // Clear any previous outro classes first
+          const outroOptions = getContextualOutros(storyboard[index].type);
+          outroOptions.forEach(opt => activeSlide.classList.remove(opt.id));
+          activeSlide.classList.remove("device-outro-slam-left", "device-outro-slam-reverse");
+          
+          // Apply leaving classes
+          activeSlide.classList.add("leaving");
+          if (outroId !== 'default') {
+            activeSlide.classList.add(outroId);
+          }
+          activeSlide.classList.add(`leaving-state-${storyboard[index].type}`);
+          
+          // Force layout reflow
+          activeSlide.offsetHeight;
+          
+          // Determine speed from parameter
+          const exitSpeed = parseInt(document.getElementById("param-speed-collision").value);
+          
+          outroPreviewTimeout = setTimeout(() => {
+            // Restore active state
+            goToStep(index);
+            outroPreviewTimeout = null;
+          }, exitSpeed + 150);
+        } else {
+          goToStep(index);
+        }
+      }
+    }
+
+    function updateGranularSetting(key, value) {
+      const index = currentStoryboardIndex;
+      if (storyboard[index]) {
+        storyboard[index][key] = value;
+        saveSettingsToLocalStorage();
+        renderDeviceSlides();
+        
+        // Force fully resetting slide element classes to play entrance keyframes fresh
+        const activeSlide = document.querySelector(`.slide-item[data-index="${index}"]`);
+        if (activeSlide) {
+          activeSlide.className = "slide-item";
+          activeSlide.offsetHeight; // force reflow
+        }
+        
+        goToStep(index);
+      }
+    }
+
+    function updateDelayRealtime(val, target) {
+      const badge = document.getElementById(`${target}-delay-badge`);
+      if (badge) {
+        badge.innerText = `${val}ms`;
+      }
+      // Instantly apply delay styles to active slide elements so they respond instantly to drag!
+      const index = currentStoryboardIndex;
+      const activeSlide = document.querySelector(`.slide-item[data-index="${index}"]`);
+      if (activeSlide) {
+        if (target === 'linker') {
+          const linker = activeSlide.querySelector(".word-linker");
+          if (linker) {
+            linker.style.setProperty("animation-delay", `${val}ms`, "important");
+          }
+        } else if (target === 'wheel') {
+          const wheel = activeSlide.querySelector(".wheel-container");
+          if (wheel) {
+            wheel.style.setProperty("animation-delay", `${val}ms`, "important");
+          }
+        }
+      }
+    }
+  </script>
+</body>
+</html>

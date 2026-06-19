@@ -1,0 +1,73 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --vast-yellow: #FFCC00;
+    --soft-yellow: #FFF4C2;
+    --ink: #0F172A;
+    --charcoal: #0A0A0A;
+    --off-white: #FAFAF7;
+    --muted: #6B5E45;
+  }
+
+  html {
+    font-family: 'Outfit', system-ui, sans-serif;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-offWhite text-ink antialiased selection:bg-vastYellow selection:text-ink;
+    min-height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* Custom input defaults to ensure perfect iOS styling */
+  input:not([type="checkbox"]):not([type="radio"]), textarea, select {
+    @apply appearance-none outline-none transition-all duration-200;
+  }
+}
+
+@layer utilities {
+  /* Signature atmospheric technical grid depth overlay */
+  .technical-grid {
+    background-image: 
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255, 204, 0, 0.04) 39px, rgba(255, 204, 0, 0.04) 40px),
+      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(255, 204, 0, 0.04) 39px, rgba(255, 204, 0, 0.04) 40px);
+    background-size: 40px 40px;
+  }
+
+  /* Darker version for deep ink sections */
+  .technical-grid-dark {
+    background-image: 
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255, 204, 0, 0.03) 39px, rgba(255, 204, 0, 0.03) 40px),
+      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(255, 204, 0, 0.03) 39px, rgba(255, 204, 0, 0.03) 40px);
+    background-size: 40px 40px;
+  }
+
+  /* Smooth modern custom transitions */
+  .transition-premium {
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* Liquid glass refraction border */
+  .liquid-glass {
+    @apply border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)];
+  }
+
+  /* Tactile feedback states */
+  .tactile-press {
+    @apply active:translate-y-[1px] active:scale-[0.98];
+  }
+}
+
+/* Base custom font stack configuration */
+.font-sans-custom {
+  font-family: 'Outfit', system-ui, sans-serif;
+}
+
+.font-serif-custom {
+  font-family: 'Playfair Display', Georgia, serif;
+}

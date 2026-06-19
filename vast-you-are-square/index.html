@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en" data-resolution="square">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1080" />
+    <!-- Fonts: Outfit (sleek sans-serif), Playfair Display (lead phrase), Instrument Serif (editorial wheel/tagline) -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;900&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=Instrument+Serif:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+    <!-- GSAP for deterministic frame-perfect motion execution -->
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      
+      html,
+      body {
+        margin: 0;
+        width: 1080px;
+        height: 1080px;
+        overflow: hidden;
+        background: radial-gradient(circle at center, #faf7f0 0%, #ece5d5 100%);
+        color: #16181b;
+        font-family: 'Outfit', sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* Composition boundaries */
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1080px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+
+      /* Tactile fine paper fiber overlay */
+      .paper-overlay {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        opacity: 0.038;
+        mix-blend-mode: multiply;
+        pointer-events: none;
+        z-index: 10;
+      }
+
+      /* Premium radial backdrop spotlight glow to elevate depth */
+      .spot-glow {
+        position: absolute;
+        width: 800px;
+        height: 800px;
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 70%);
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      /* Base timing clip elements required by HyperFrames */
+      .clip {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        z-index: 1;
+      }
+
+      /* BRAND CHOREOGRAPHY LAYOUT */
+      .word-composition {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 124px; /* 124px elegant bold scale for square displays */
+        font-weight: 900;
+        letter-spacing: -0.04em;
+        line-height: 1;
+        position: relative;
+        white-space: nowrap;
+        z-index: 2;
+      }
+
+      /* Sliding prefix container for "you are / we are" */
+      .word-prefix-wrapper {
+        display: flex;
+        align-items: center;
+        overflow: hidden;
+        width: 0; /* Animated dynamically by GSAP */
+        position: relative;
+        /* Padding and negative margin to guarantee 0 descender clipping on letters like 'y' */
+        padding-top: 0.25em;
+        padding-bottom: 0.25em;
+        margin-top: -0.25em;
+        margin-bottom: -0.25em;
+      }
+
+      .word-prefix {
+        display: flex;
+        align-items: center;
+        opacity: 0;
+        padding-right: 32px;
+        font-family: 'Playfair Display', serif;
+        font-weight: 600;
+        font-style: italic;
+        font-size: 0.9em;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+        color: #ffffff;
+        text-shadow:
+          -12px 0 26px rgba(15, 23, 42, 0.2),
+          -4px 0 10px rgba(15, 23, 42, 0.18),
+          0 1px 0 rgba(15, 23, 42, 0.1);
+      }
+
+      .prefix-noun {
+        position: relative;
+        display: inline-block;
+        width: 2.2em; /* Fixed container width matching font scale to avoid layout snaps */
+        height: 180px; /* 180px matching expanded typography bounds */
+        overflow: hidden;
+      }
+
+      .noun-you {
+        display: inline-block;
+        position: relative;
+        text-align: right;
+        width: 100%;
+        height: 100%;
+        line-height: 180px;
+        font-family: 'Playfair Display', serif;
+        font-style: italic;
+        font-weight: 600;
+        color: #ffffff;
+      }
+
+      .noun-we {
+        display: inline-block;
+        position: absolute;
+        left: 0;
+        top: 0;
+        text-align: right;
+        width: 100%;
+        height: 100%;
+        line-height: 180px;
+        opacity: 0;
+        transform: translateY(180px);
+        font-family: 'Playfair Display', serif;
+        font-style: italic;
+        font-weight: 600;
+        color: #ffffff;
+      }
+
+      .word-anchor {
+        font-weight: 900;
+        position: relative;
+        display: inline-block;
+        color: #16181b;
+      }
+
+      /* State 5: Linker "is" and Rolodex Wheel */
+      .word-linker {
+        opacity: 0;
+        font-weight: 400;
+        font-size: 0.9em;
+        margin: 0 26px;
+        white-space: nowrap;
+        display: inline-block;
+        color: #16181b;
+      }
+
+      .wheel-container {
+        opacity: 0;
+        width: 0;
+        height: 180px; /* 180px height matching expanded italic descender bounds */
+        overflow: hidden;
+        position: relative;
+        display: inline-block;
+        /* Padding and negative margin to guarantee zero descender clipping on letters like 'g' or 'p' */
+        padding-top: 0.25em;
+        padding-bottom: 0.25em;
+        margin-top: -0.25em;
+        margin-bottom: -0.25em;
+      }
+
+      .wheel-track {
+        position: absolute;
+        top: 0;
+        left: 0;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .wheel-word {
+        height: 180px; /* matching container height */
+        display: flex;
+        align-items: center;
+        font-weight: 400;
+        font-family: 'Instrument Serif', serif;
+        font-style: italic;
+        color: #ab7a00; /* Warm gold/amber accent for parchment */
+        letter-spacing: -0.01em;
+        padding-right: 36px; /* safe slant padding for italic text slant */
+        white-space: nowrap;
+      }
+
+      /* FINAL EDITORIAL POSTER SCREEN (Beat 6) */
+      .lockup-container {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1080px;
+        height: 1080px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 96px;
+        opacity: 0;
+        text-align: center;
+        z-index: 3;
+      }
+
+      .lockup-brand {
+        font-size: 88px;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        margin-bottom: 40px;
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        color: #16181b;
+      }
+
+      .lockup-brand::before {
+        content: '';
+        width: 24px;
+        height: 24px;
+        background: #ab7a00; /* Warm sun amber glow dot */
+        border-radius: 50%;
+        box-shadow: 0 0 20px rgba(171, 122, 0, 0.4);
+      }
+
+      .lockup-tagline {
+        font-size: 96px;
+        font-weight: 400;
+        font-family: 'Instrument Serif', serif;
+        font-style: italic;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        color: #16181b;
+        max-width: 16ch;
+        margin-bottom: 72px;
+      }
+
+      .lockup-btn {
+        background: #16181b;
+        color: #faf7f0;
+        border: none;
+        padding: 24px 64px;
+        border-radius: 100px;
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        cursor: pointer;
+        box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.15);
+        transition: transform 0.2s ease;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="16.5"
+      data-width="1080"
+      data-height="1080"
+    >
+      <!-- Tactile paper fiber overlay & spot glow -->
+      <div class="paper-overlay"></div>
+      <div class="spot-glow"></div>
+      
+      <!-- CORE KINETIC WORD PLAYBACK STAGE (Beats 1 - 5) -->
+      <div id="wordmark-stage" class="clip" data-start="0" data-duration="13.2" data-track-index="1">
+        <div class="word-composition">
+          
+          <!-- Sliding prefix wrapper for "you are / we are" -->
+          <div class="word-prefix-wrapper" id="prefix-wrapper" data-layout-allow-overflow>
+            <div class="word-prefix" id="word-prefix" data-layout-allow-overflow>
+              <span class="prefix-noun" data-layout-allow-overflow>
+                <span class="noun-you" id="noun-you">you</span>
+                <span class="noun-we" id="noun-we">we</span>
+              </span>
+              &nbsp;are
+            </div>
+          </div>
+
+          <!-- Solid center-aligned brand anchor wordmark -->
+          <div class="word-anchor" id="vast-anchor">Vast</div>
+
+          <!-- Linker "is" wordmark -->
+          <div class="word-linker" id="linker-is">is</div>
+
+          <!-- Mechanical brand wheel rolodex values -->
+          <div class="wheel-container" id="wheel-container" data-layout-allow-overflow>
+            <div class="wheel-track" id="wheel-track" data-layout-allow-overflow>
+              <div class="wheel-word" data-layout-allow-overflow>honest.</div>
+              <div class="wheel-word" data-layout-allow-overflow>kind.</div>
+              <div class="wheel-word" data-layout-allow-overflow>intelligent.</div>
+              <div class="wheel-word" data-layout-allow-overflow>useful.</div>
+              <div class="wheel-word" data-layout-allow-overflow>connected.</div>
+              <div class="wheel-word" data-layout-allow-overflow>next.</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- END CINEMATIC BRAND TAGLINE LOCKUP (Beat 6) -->
+      <div class="lockup-container clip" id="lockup-screen" data-start="13.0" data-duration="3.5" data-track-index="2">
+        <div class="lockup-brand">Vast</div>
+        <div class="lockup-tagline">Vast — the vegan assistant for everything.</div>
+        <button class="lockup-btn">Join waitlist</button>
+      </div>
+
+    </div>
+
+    <!-- GSAP MOTION EXECUTION TIMELINE CONTROLLERS -->
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+
+      // BEAT 1: Vast Quiet Settlement (0.0s - 2.5s)
+      tl.fromTo("#vast-anchor", 
+        { opacity: 0, scale: 0.94 }, 
+        { opacity: 1, scale: 1, duration: 0.7, ease: "power3.out" }, 
+        0.1
+      );
+
+      // BEAT 2: "you are Vast" Smooth Push Invitation (2.5s - 5.3s)
+      // Transition prefix wrapper width from 0 to full natural size (455px at 124px square font scale)
+      tl.to("#prefix-wrapper", { width: 455, duration: 0.65, ease: "power3.out" }, 2.5);
+      tl.fromTo("#word-prefix", 
+        { x: -140, opacity: 0 }, 
+        { x: 0, opacity: 1, duration: 0.65, ease: "power3.out" }, 
+        2.5
+      );
+
+      // BEAT 3: "we are Vast" Snappy Rolodex Noun Swap (5.3s - 8.1s)
+      // "you" rolls up out of frame, "we" rolls up into frame. "are Vast" stays 100% stationary
+      tl.to("#noun-you", { y: -180, opacity: 0, duration: 0.45, ease: "power3.in" }, 5.3);
+      tl.fromTo("#noun-we", 
+        { y: 180, opacity: 0 }, 
+        { y: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 
+        5.32
+      );
+
+      // BEAT 4: Brand Anchor Left-Slide & Prefix Collapse (8.1s - 9.3s)
+      // "we are" collapses to 0 and slides left, while "Vast" slides left-of-center
+      // Uses the advanced collision-free lead-and-follow kinetic fix
+      tl.to("#prefix-wrapper", { width: 0, duration: 0.55, ease: "power3.inOut" }, 8.1);
+      tl.to("#word-prefix", { x: -455, opacity: 0, duration: 0.55, ease: "power3.out" }, 8.1);
+      tl.to("#vast-anchor", { x: -60, duration: 0.55, ease: "power3.inOut" }, 8.1);
+
+      // BEAT 5: Linker "is" Reveal & Mechanical Wheel Rolodex Spin (9.3s - 13.0s)
+      // Vast stays left. "is" fades and slides in, while the wheel expands and ticks
+      tl.fromTo("#linker-is", 
+        { x: -40, opacity: 0 }, 
+        { x: 0, opacity: 1, duration: 0.5, ease: "power3.out" }, 
+        9.3
+      );
+      // Expand wheel container to its natural layout width (500px at 124px square font scale)
+      tl.to("#wheel-container", { width: 500, opacity: 1, duration: 0.5, ease: "power3.out" }, 9.3);
+
+      // Ticks shifting the vertical wheel track upwards (180px height per item)
+      // Easing curve uses back.out(1.4) for beautiful mechanical spring inertia
+      tl.to("#wheel-track", { y: -180, duration: 0.35, ease: "back.out(1.4)" }, 9.8);
+      tl.to("#wheel-track", { y: -360, duration: 0.35, ease: "back.out(1.4)" }, 10.3);
+      tl.to("#wheel-track", { y: -540, duration: 0.35, ease: "back.out(1.4)" }, 10.8);
+      tl.to("#wheel-track", { y: -720, duration: 0.35, ease: "back.out(1.4)" }, 11.3);
+      tl.to("#wheel-track", { y: -900, duration: 0.45, ease: "back.out(1.6)" }, 11.8);
+
+      // BEAT 5 EXIT: Wordmark Dissolve (12.7s - 13.2s)
+      tl.to("#wordmark-stage", { opacity: 0, scale: 0.96, duration: 0.5, ease: "power2.inOut" }, 12.7);
+
+      // BEAT 6: Final Slogan Settle (13.0s - 16.5s)
+      tl.fromTo("#lockup-screen", 
+        { opacity: 0, scale: 0.95 }, 
+        { opacity: 1, scale: 1, duration: 0.7, ease: "power3.out" }, 
+        13.0
+      );
+      tl.fromTo(".lockup-tagline", 
+        { y: 30, opacity: 0 }, 
+        { y: 0, opacity: 1, duration: 0.65, ease: "power3.out" }, 
+        13.1
+      );
+      tl.fromTo(".lockup-btn", 
+        { y: 30, opacity: 0 }, 
+        { y: 0, opacity: 1, duration: 0.6, ease: "power3.out" }, 
+        13.2
+      );
+
+      // Register composition timeline with HyperFrames playback engine
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

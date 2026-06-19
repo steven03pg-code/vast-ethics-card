@@ -1,0 +1,22 @@
+{
+  "name": "vast-remotion-square",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts VastIdentity renders/vast-remotion-square.mp4 --codec=h264 --pixel-format=yuv420p",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.368",
+    "@remotion/mcp": "4.0.467",
+    "@remotion/zod-types": "^4.0.467",
+    "remotion": "^4.0.368",
+    "typescript": "~6.0.2",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3"
+  }
+}
